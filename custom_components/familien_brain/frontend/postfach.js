@@ -21,7 +21,9 @@ const BEI={todo:['todos','Als To-do','To-do'],termin:['kalender','In den Kalende
 const bei=s=>BEI[s.art]||BEI.todo,wer=s=>{const m=FB.mod(bei(s)[0]);return m?.short||m?.name||'Team'};
 /* Stand eines Schritts: offen, weitergegeben oder erledigt */
 const ziel=s=>{if(!s.ref)return null;const[c,id]=String(s.ref).split('/');return FB.get(c,id)||null};
-const stand=s=>{const z=ziel(s);return!z?'offen':z.done||z.status==='erledigt'?'fertig':'weiter'};
+/* Ein Termin verlässt termine, sobald er im Kalender von Home Assistant steht */
+const imKal=s=>String(s.ref||'').startsWith('termine/'),weg=r=>String(r).startsWith('termine/')?FB.terminWeg(String(r).split('/')[1]):FB.del(r);
+const stand=s=>{const z=ziel(s);return!z?(imKal(s)?'fertig':'offen'):z.done||z.ok||z.status==='erledigt'?'fertig':'weiter'};
 const steps=m=>arr(m.steps),offen=m=>steps(m).filter(s=>stand(s)==='offen');
 const frist=m=>offen(m).map(s=>s.date).filter(isDate).sort()[0]||'';
 const alle=()=>FB.col('mails'),da=()=>alle().filter(m=>!m.ok).sort((a,b)=>(frist(a)||'9').localeCompare(frist(b)||'9')||(b.prio==='wichtig')-(a.prio==='wichtig')||(b.at||0)-(a.at||0));
@@ -31,7 +33,7 @@ const lauf=()=>FB.get('settings','postlauf')||{},regeln=()=>FB.get('settings','p
 
 const marke=m=>{const f=frist(m),eil=f&&f<=iso(add(new Date(),2));return`<span class="po-marke ${eil?'eil':''}">${f?`<b>${day(f).getDate()}</b><small>${esc(fmt(day(f),{month:'short'}))}</small>`:`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${(CAT[m.cat]||CAT.sonst)[1]}"/></svg>`}</span>`};
 const wann=s=>[isDate(s.date)?(s.art==='todo'?(s.date<FB.today()?'war fällig ':'bis '):'')+dText(s.date):'',s.time?s.time+' Uhr':'',s.ort].filter(Boolean).join(', ');
-const schritt=(m,s,i)=>{const z=stand(s),w=wann(s);return`<li><span><b>${esc(s.title)}</b>${w?`<small>${esc(w)}</small>`:''}</span>${z==='offen'?`<button data-act="post_weiter" data-id="${esc(m.id)}" data-k="${i}">${bei(s)[1]}</button>`:`<span class="po-da">${z==='fertig'?'Erledigt':'Steht bei '+esc(wer(s))}</span>`}</li>`};
+const schritt=(m,s,i)=>{const z=stand(s),w=wann(s);return`<li><span><b>${esc(s.title)}</b>${w?`<small>${esc(w)}</small>`:''}</span>${z==='offen'?`<button data-act="post_weiter" data-id="${esc(m.id)}" data-k="${i}">${bei(s)[1]}</button>`:`<span class="po-da">${z==='fertig'?(imKal(s)?'Steht im Kalender':'Erledigt'):'Steht bei '+esc(wer(s))}</span>`}</li>`};
 const schritte=m=>steps(m).length?`<ul class="po-tun">${steps(m).map((s,i)=>schritt(m,s,i)).join('')}</ul>`:'';
 const karl=m=>m.karl?.zurueck?'<p class="po-karl">Karls Verteilung ist zurückgenommen. Du kannst jeden Schritt einzeln weitergeben oder die Nachricht ablegen.</p>':m.karl?.text?`<p class="po-karl"><b>Karl:</b> ${esc(m.karl.text)}</p>`:'';
 const zurueck=m=>m.karl&&steps(m).some(s=>stand(s)==='weiter')?`<button class="bare" data-act="post_zurueck" data-id="${esc(m.id)}">Verteilung zurücknehmen</button>`:'';
@@ -52,7 +54,7 @@ ${s.length?`<details class="gap"><summary>${s.length} aussortiert</summary><ul c
 /* Einen Schritt beim zuständigen Mitarbeiter eintragen, liefert den Verweis oder false */
 async function eintragen(s,mail){
  const at=Date.now(),datum=isDate(s.date)?s.date:'',id=(c,x)=>x&&c+'/'+x;
- if(s.art==='termin')return!!datum&&id('termine',await FB.new('termine',{title:s.title,date:datum,time:s.time||'',end:'',until:'',who:[],place:s.ort||'',repeat:'',every:1,stop:'',skip:[],by:'postfach',mail,at}));
+ if(s.art==='termin')return!!datum&&id('termine',await FB.new('termine',{ziel:'',title:s.title,date:datum,time:s.time||'',end:'',until:'',who:[],place:s.ort||'',repeat:'',every:1,stop:'',skip:[],by:'postfach',mail,at}));
  if(s.art==='einkauf')return id('extras',await FB.addShopping(s.title,{qty:s.menge,from:'Post'}));
  const t=s.art==='kinder'?['kinder','kinderaufgabe_anlegen',{titel:s.title,einmaligAb:datum||FB.today(),sterne:1}]:s.art==='ausflug'?['ausfluege','ausflug_merken',{titel:s.title,ort:s.ort,datum}]:null;
  if(t)try{return(await FB.mod(t[0]).tools.find(x=>x.name===t[1]).run(t[2]))?.ref||false}catch(e){console.warn(t[1],e);return false}
@@ -63,8 +65,8 @@ async function weiter(id,i){
  const m=FB.get('mails',id),s=m&&steps(m)[i];if(!s||stand(s)!=='offen')return false;
  const ref=await eintragen(s,id);if(!ref)return false;
  const setz=r=>FB.patch('mails/'+id,{steps:steps(FB.get('mails',id)||m).map((x,j)=>j===i?{...x,ref:r}:x)});
- if(!await setz(ref)){await FB.del(ref);return false}
- return{text:bei(s)[2]+' eingetragen: '+s.title,undo:async()=>await FB.del(ref)&&await setz('')};
+ if(!await setz(ref)){await weg(ref);return false}
+ return{text:bei(s)[2]+' eingetragen: '+s.title,undo:async()=>await weg(ref)&&await setz('')};
 }
 
 /* Karl entscheidet, welche Mitarbeiter etwas aus der Post bekommen, und trägt es dort ein */
@@ -89,7 +91,7 @@ async function verteilenJetzt(liste){
    const ref=await eintragen(s,m.id);if(!ref){panne=true;continue}
    s.ref=ref;refs.push(ref);neu.push(s);if(alt&&!alt.ref&&alt.art===art)st[j]=s;else st.push(s);
   }
-  if(!await FB.patch('mails/'+m.id,{steps:st,karl:{at:Date.now(),text:str(e.satz,240)}})){for(const r of refs)await FB.del(r);neu.splice(neu.length-refs.length);panne=true;continue}
+  if(!await FB.patch('mails/'+m.id,{steps:st,karl:{at:Date.now(),text:str(e.satz,240)}})){for(const r of refs)await weg(r);neu.splice(neu.length-refs.length);panne=true;continue}
   ids.push(m.id);
  }
  const je={};for(const s of neu)(je[wer(s)]??=[]).push(s.title);
@@ -99,7 +101,7 @@ async function verteilenJetzt(liste){
 const verteilen=liste=>{const l=liste.filter(m=>m&&!m.karl&&!m.warn);if(!l.length)return Promise.resolve({neu:[],text:'',undo:null});
  const f=async()=>{try{return await verteilenJetzt(l)}catch(e){console.error(e);return{panne:true,neu:[],text:'',undo:null,warum:FB.why(e)}}},p=(teilt||Promise.resolve()).then(f).finally(()=>{if(teilt===p)teilt=null;FB.draw()});teilt=p;FB.draw();return p};
 /* Verteilung zurücknehmen: Offenes beim Mitarbeiter löschen, Erledigtes bleibt */
-async function nimm(id){const m=FB.get('mails',id);if(!m)return true;const st=[];for(const s of steps(m)){if(stand(s)!=='weiter'){st.push(s);continue}if(!await FB.del(s.ref))return false;st.push({...s,ref:''})}return FB.patch('mails/'+id,{steps:st,karl:{zurueck:true}})}
+async function nimm(id){const m=FB.get('mails',id);if(!m)return true;const st=[];for(const s of steps(m)){if(stand(s)!=='weiter'){st.push(s);continue}if(!await weg(s.ref))return false;st.push({...s,ref:''})}return FB.patch('mails/'+id,{steps:st,karl:{zurueck:true}})}
 A.post_zurueck=async b=>{b.disabled=true;if(await nimm(b.dataset.id)){FB.toast('Zurückgenommen. Du kannst jeden Schritt einzeln weitergeben.');if(b.closest('dialog'))auf(b.dataset.id)}else b.disabled=false};
 const PANNE='Karl konnte nicht alles verteilen. Tippe im Postfach auf „Karl verteilen lassen“.';
 A.post_karl=async b=>{b.disabled=true;melde('Karl verteilt die Post …');const r=await verteilen(wartend().slice(0,10));melde('');if(r.text)FB.toast(r.text+'.',r.undo);else FB.toast(r.warum||PANNE)};

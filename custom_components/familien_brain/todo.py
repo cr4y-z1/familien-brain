@@ -1,8 +1,7 @@
-"""To-dos und der von Hand geführte Teil des Einkaufszettels als Listen."""
+"""Der von Hand geführte Teil des Einkaufszettels als Liste. To-dos liegen in den Listen von Home Assistant (ha_listen.py)."""
 
 from __future__ import annotations
 
-from datetime import date
 from typing import Any
 
 from homeassistant.components.todo import TodoItem, TodoItemStatus, TodoListEntity, TodoListEntityFeature
@@ -13,14 +12,13 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import eintraege
 from .const import DOMAIN
 from .entity import BrainEntity
-from .hilfen import heute, montag, ms, plus
-from .kalender import WIEDERHOLT, naechster
+from .hilfen import montag, plus
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddConfigEntryEntitiesCallback) -> None:
     """Listen anlegen."""
     b = hass.data[DOMAIN]
-    add([Todos(b, "todos"), Einkauf(b, "einkauf")])
+    add([Einkauf(b, "einkauf")])
 
 
 KANN = TodoListEntityFeature.CREATE_TODO_ITEM | TodoListEntityFeature.UPDATE_TODO_ITEM | TodoListEntityFeature.DELETE_TODO_ITEM
@@ -33,45 +31,6 @@ class _Liste(BrainEntity, TodoListEntity):
         """Einträge löschen."""
         for i in uids:
             self.b.speicher.loesche(self.sammlungen[0], i)
-
-
-class Todos(_Liste):
-    """Aufgaben der Erwachsenen."""
-
-    _attr_supported_features = KANN | TodoListEntityFeature.SET_DUE_DATE_ON_ITEM
-    sammlungen = ("todos",)
-
-    @callback
-    def aktualisiere(self) -> None:
-        """Liste bauen. Was aus einer anderen Liste in Home Assistant stammt, steht nur dort."""
-        self._attr_todo_items = [
-            TodoItem(uid=x["id"], summary=str(x.get("title") or "") + (f" ({x['who']})" if x.get("who") else ""), status=TodoItemStatus.COMPLETED if x.get("done") else TodoItemStatus.NEEDS_ACTION, due=date.fromisoformat(x["due"]) if x.get("due") else None)
-            for x in sorted((x for x in self.b.speicher.alle("todos") if not x.get("liste")), key=lambda x: (bool(x.get("done")), x.get("due") or "9", x.get("at") or 0))
-        ]
-
-    async def async_create_todo_item(self, item: TodoItem) -> None:
-        """To-do anlegen."""
-        eintraege.todo(self.b.speicher, item.summary or "", item.due.isoformat()[:10] if item.due else "", liste="")
-
-    async def async_update_todo_item(self, item: TodoItem) -> None:
-        """Ändern oder abhaken. Wiederkehrendes rückt wie in der App auf den nächsten Termin."""
-        s = self.b.speicher
-        if (x := s.hole("todos", item.uid or "")) is None:
-            return
-        titel = (item.summary or "").strip()
-        if x.get("who"):
-            titel = titel.removesuffix(f"({x['who']})").strip()
-        d: dict[str, Any] = {"title": titel or x["title"]}
-        faellig = item.due.isoformat()[:10] if item.due else ""
-        if faellig != (x.get("due") or ""):
-            d.update(due=faellig, day=int(faellig[8:]) if faellig else 0)
-        fertig = item.status == TodoItemStatus.COMPLETED
-        if fertig != bool(x.get("done")):
-            if fertig and x.get("repeat") in WIEDERHOLT:
-                d.update(due=naechster(x), lastDone=heute())
-            else:
-                d.update(done=fertig, doneAt=ms() if fertig else 0)
-        s.aendere("todos", x["id"], d)
 
 
 class Einkauf(_Liste):

@@ -50,7 +50,7 @@ class Aufgaben:
         self._kalender_ab: Any = None
         self._ha_ab: Any = None
         self._f = {
-            "kalender": self._kalender, "ha_kalender": lambda: ha_kalender.lesen(b), "post": lambda: post.abrufen(b), "rezepte": lambda: rezepte.abarbeiten(b), "auftraege": self._auftraege, "angebote": lambda: angebote.pruefen(b),
+            "kalender": self._kalender, "ha_kalender": lambda: ha_kalender.abgleichen(b), "post": lambda: post.abrufen(b), "rezepte": lambda: rezepte.abarbeiten(b), "auftraege": self._auftraege, "angebote": lambda: angebote.pruefen(b),
             "ausfluege": lambda: ausfluege.suchen(b), "runde": self._runde, "bericht": self._bericht, "aufraeumen": self._aufraeumen,
         }
 
@@ -62,8 +62,8 @@ class Aufgaben:
     def bereit(self, name: str) -> str:
         """Was für eine Aufgabe noch fehlt; leer heißt: kann loslegen."""
         o = self.b.entry.options
-        if (name == "kalender" and not o.get("kalender") and not o.get("ha_kalender")) or (name == "ha_kalender" and not o.get("ha_kalender")):
-            return "Es ist noch kein Kalender verbunden. Das geht in den Einstellungen der Integration."
+        if (name == "kalender" and not o.get("kalender") and not self.b.kalender) or (name == "ha_kalender" and not self.b.kalender):
+            return "In Home Assistant ist noch kein Kalender ausgewählt. Das geht in den Einstellungen der Integration."
         if name == "post" and not o.get("post"):
             return "Es ist noch kein Postfach verbunden. Das geht in den Einstellungen der Integration."
         if name in BRAUCHT_KI and self.b.ki is None:
@@ -79,7 +79,7 @@ class Aufgaben:
             raise AufgabeFehler(fehlt, "claude_unavailable")
         if (t := self._laeuft.get(name)) and not t.done():
             # Was seit dem Start dazukam, nimmt ein zweiter Durchgang mit
-            if name in ("kalender", "rezepte", "auftraege"):
+            if name in ("kalender", "ha_kalender", "rezepte", "auftraege"):
                 self._nochmal.add(name)
             return t
         t = self.b.entry.async_create_background_task(self.b.hass, self._lauf(name), f"{DOMAIN}_{name}")
@@ -116,13 +116,10 @@ class Aufgaben:
 
     async def _kalender(self) -> dict[str, Any]:
         o, erg = self.b.entry.options, {"neu": 0, "geaendert": 0, "geloescht": 0, "hinweise": [], "nicht_gefunden": []}
-        try:
-            if o.get("kalender"):
-                erg = await caldav.abgleichen(self.b.hass, self.b.speicher, o["kalender"])
-        finally:
-            if o.get("ha_kalender"):
-                erg["nicht_gefunden"] = [*erg["nicht_gefunden"], *(await ha_kalender.lesen(self.b))["nicht_gefunden"]]
-        return erg
+        # Die direkte Verbindung zu Apple gilt nur ohne Kalender aus Home Assistant, sonst stünde alles doppelt da
+        if not self.b.kalender:
+            return await caldav.abgleichen(self.b.hass, self.b.speicher, o["kalender"])
+        return {**erg, **await ha_kalender.abgleichen(self.b)}
 
     async def _aufraeumen(self) -> int:
         await konten(self.b.hass).auffrischen()
@@ -153,10 +150,10 @@ class Aufgaben:
                 self._ab.append(async_track_time_change(self.b.hass, self._zur_zeit(name, tage), hour=h, minute=m, second=random.randint(0, 50)))
         self._ab.append(async_track_time_change(self.b.hass, self._zur_zeit("aufraeumen", None), hour=3, minute=41, second=0))
         self._ab.append(self.b.speicher.beobachte("termine", self._termine_neu))
-        if wahl := self.b.entry.options.get("ha_kalender"):
-            self._ab.append(async_track_state_change_event(self.b.hass, wahl, callback(lambda _: self._ha_neu())))
+        if wahl := self.b.kalender:
+            self._ab.append(async_track_state_change_event(self.b.hass, wahl, callback(lambda _: self.kalender_bald())))
             self._ab.append(async_track_time_interval(self.b.hass, self._zur_zeit("ha_kalender", None), timedelta(minutes=30)))
-            self._ha_neu(3)
+            self.kalender_bald(3)
 
     def _zur_zeit(self, name: str, tage: list[str] | None):
         @callback
@@ -180,6 +177,10 @@ class Aufgaben:
     @callback
     def _termine_neu(self, was: dict[str, Any]) -> None:
         """Kurz sammeln, dann abgleichen. Die App stößt es nach Änderungen auch selbst an."""
+        if self.b.kalender:
+            if "weg" not in was:
+                self.kalender_bald()
+            return
         if not (self.b.entry.options.get("kalender") or {}).get("schreiben"):
             return
         if self._kalender_ab:
@@ -193,8 +194,8 @@ class Aufgaben:
         self._kalender_ab = async_call_later(self.b.hass, 20, los)
 
     @callback
-    def _ha_neu(self, nach: float = 10) -> None:
-        """Ein Kalender in Home Assistant hat sich gemeldet: kurz sammeln, dann lesen."""
+    def kalender_bald(self, nach: float = 10) -> None:
+        """Neuer Termin oder ein Kalender hat sich gemeldet: kurz sammeln, dann abgleichen."""
         if self._ha_ab:
             self._ha_ab()
 

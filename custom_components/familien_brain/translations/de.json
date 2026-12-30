@@ -239,21 +239,25 @@
       },
       "ha_kalender": {
         "title": "Kalender aus Home Assistant",
-        "description": "Wähle Kalender, die es in Home Assistant schon gibt, zum Beispiel aus der CalDAV-Integration. Tilda zeigt sie an und liest sie alle halbe Stunde neu. Geändert werden sie hier nicht. Ein eigenes Passwort brauchst du dafür nicht.",
+        "description": "Das Familien Brain hat keinen eigenen Kalender. Es nutzt die Kalender, die es in Home Assistant schon gibt, zum Beispiel aus der CalDAV-Integration. Ohne Auswahl zeigt es alle.",
         "data": {
-          "lesen": "Diese Kalender anzeigen"
+          "lesen": "Diese Kalender anzeigen",
+          "neu": "Neue Termine kommen in diesen Kalender"
+        },
+        "data_description": {
+          "neu": "Auch Termine von Karl und aus der Post landen dort. Beim Eintragen kannst du einen anderen wählen."
         }
       },
       "todo_listen": {
         "title": "To-do-Listen aus Home Assistant",
-        "description": "Wähle Listen, die es in Home Assistant schon gibt, zum Beispiel aus „Lokale To-do-Liste“. Toni zeigt sie an, und Änderungen gelten auf beiden Seiten. Wer etwas macht und Wiederholungen merkt sich nur das Familien Brain.",
+        "description": "Das Familien Brain hat keine eigene To-do-Liste. Es nutzt Listen, die es in Home Assistant schon gibt, zum Beispiel aus „Lokale To-do-Liste“. Änderungen gelten auf beiden Seiten. Nur wer etwas macht und Wiederholungen merkt sich das Familien Brain dazu.",
         "data": {
           "listen": "Diese Listen anzeigen",
           "neu": "Neue To-dos kommen auf diese Liste"
         },
         "data_description": {
           "listen": "Nimmst du eine Liste heraus, verschwindet sie nur aus dem Familien Brain.",
-          "neu": "Leer lassen, wenn neue To-dos nur im Familien Brain stehen sollen."
+          "neu": "Auch To-dos von Karl und aus der Post landen dort."
         }
       }
     },
@@ -278,7 +282,9 @@
       "anmeldung_abgelehnt": "OpenAI hat die Anmeldung nicht angenommen. Öffne den Link oben noch einmal.",
       "anderes_konto": "Das ist ein anderes ChatGPT-Konto als vorher. Nimm dasselbe, oder melde es als weiteres Konto an.",
       "nutzer_fehlt": "Wähle mindestens einen Benutzer.",
-      "liste_fehlt": "Diese Liste ist oben nicht ausgewählt."
+      "nicht_gewaehlt": "Das ist oben nicht ausgewählt.",
+      "nur_lesbar": "Dort lässt sich nichts eintragen.",
+      "ziel_fehlt": "Wähle, wohin Neues kommen soll."
     },
     "abort": {
       "nicht_bereit": "Das Familien Brain läuft gerade nicht."
@@ -350,11 +356,6 @@
         "name": "Morgenbericht senden"
       }
     },
-    "calendar": {
-      "familie": {
-        "name": "Familienkalender"
-      }
-    },
     "sensor": {
       "essen": {
         "name": "Essen heute"
@@ -367,9 +368,6 @@
       }
     },
     "todo": {
-      "todos": {
-        "name": "To-dos"
-      },
       "einkauf": {
         "name": "Einkauf, von Hand ergänzt"
       }

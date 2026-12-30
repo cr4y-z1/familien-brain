@@ -1,6 +1,6 @@
 """Ausgewählte To-do-Listen aus Home Assistant bei Toni zeigen und in beide Richtungen abgleichen.
 
-Ein gespiegeltes To-do trägt in todos das Feld liste (Entität). Wer und Wiederholung kennt nur die App.
+Die To-dos selbst liegen in Home Assistant. todos ist die Kopie für die App, das Feld liste nennt die Entität; ohne liste wartet ein To-do noch auf seine Liste. Wer und Wiederholung kennt nur die App.
 Den zuletzt abgeglichenen Stand hält settings/todo_sync {t: {id: {l, u, t, d, f}}}. Haben sich beide Seiten geändert, gewinnt Home Assistant.
 """
 
@@ -20,6 +20,7 @@ from homeassistant.helpers.event import async_call_later, async_track_state_chan
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGGER
+from .ha_wahl import auswahl, beschreibe
 from .hilfen import heute, ms, text
 from .kalender import WIEDERHOLT, naechster
 
@@ -49,9 +50,7 @@ class Listen:
     def __init__(self, b: Brain) -> None:
         """Einstellungen lesen."""
         self.b, self.hass, self.s = b, b.hass, b.speicher
-        o = b.entry.options.get("todo_listen") or {}
-        self.listen: list[str] = list(o.get("listen") or [])
-        self.neu: str = o.get("neu") if o.get("neu") in self.listen else ""
+        self.listen: list[str] = auswahl(b.hass, b.entry, "todo")
         self._ab: list[Any] = []
         self._abo: dict[str, tuple[TodoListEntity, Any]] = {}
         self._bald: Any = None
@@ -88,13 +87,7 @@ class Listen:
     @callback
     def vorgabe(self) -> None:
         """Namen und Ziel für neue To-dos an die Seite geben."""
-        alt = {x["id"]: x["name"] for x in self.s.einstellung("todo_listen").get("listen") or []}
-
-        def name(e: str) -> str:
-            z = self.hass.states.get(e)
-            return (z.attributes.get("friendly_name") if z else None) or alt.get(e) or e.split(".", 1)[-1].replace("_", " ")
-
-        neu = {"listen": [{"id": e, "name": name(e)} for e in self.listen], "neu": self.neu}
+        neu = {"listen": beschreibe(self.hass, self.listen, self.s.einstellung("todo_listen").get("listen")), "neu": self.b.ziel("todo")}
         if self.s.einstellung("todo_listen") != neu:
             self.s.setze("settings", "todo_listen", neu)
 
@@ -147,9 +140,11 @@ class Listen:
                     if (s.hole("todos", i) or {}).get("liste") == st[i]["l"]:
                         s.loesche("todos", i)
                     del st[i]
+                ziel = self.b.ziel("todo")
                 for d in s.alle("todos"):
-                    if d.get("liste") and d["liste"] not in self.listen:
-                        s.aendere("todos", d["id"], {"liste": ""})
+                    # Früher Erledigtes ohne Liste bleibt als Rückblick in der App
+                    if d.get("liste") not in self.listen and not (d.get("done") and not d.get("liste")) and (d.get("liste") or "") != ziel:
+                        s.aendere("todos", d["id"], {"liste": ziel})
                 for i in list(st):
                     if (x := self._liste(st[i]["l"])) is not None:
                         await self._bekannt(st, i, x)
@@ -218,7 +213,8 @@ class Listen:
             da = next((t for t in frei() if _werte(t)["t"] == soll["t"] and _werte(t)["f"] == soll["f"]), None)
             if da is None and i not in self._angelegt:
                 if not kann & F.CREATE_TODO_ITEM:
-                    s.aendere("todos", i, {"liste": ""})
+                    if (ziel := self.b.ziel("todo")) != e:
+                        s.aendere("todos", i, {"liste": ziel})
                     continue
                 vor = {t.uid for t in x.todo_items or []}
                 mit_tag = soll["d"] and kann & F.SET_DUE_DATE_ON_ITEM

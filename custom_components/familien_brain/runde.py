@@ -20,8 +20,8 @@ from .store import SpeicherFehler
 if TYPE_CHECKING:
     from . import Brain
 
-LESBAR = ("todos", "termine", "extras", "recipes", "plan", "chores", "kids", "rewards", "outings", "meds", "lunchitems", "lunch", "mails", "angebote", "kalender")
-AENDERBAR = ("todos", "termine", "extras", "recipes", "chores", "rewards", "outings", "meds", "lunchitems")
+LESBAR = ("todos", "extras", "recipes", "plan", "chores", "kids", "rewards", "outings", "meds", "lunchitems", "lunch", "mails", "angebote", "kalender")
+AENDERBAR = ("todos", "extras", "recipes", "chores", "rewards", "outings", "meds", "lunchitems")
 WER = {"chief": "Karl", "kalender": "Tilda", "kueche": "Gustav", "kinder": "Stella", "todos": "Toni", "ausfluege": "Willi", "postfach": "Emil", "angebote": "Rudi", "apotheke": "Pia", "reporterin": "Frieda"}
 _T = {"type": "string"}
 

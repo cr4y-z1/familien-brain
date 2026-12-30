@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 import secrets
 import time
@@ -15,7 +16,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
@@ -23,12 +25,13 @@ from . import ha_kalender, http, websocket
 from .aufgaben import Aufgaben
 from .const import CHATGPT_KONTO, DOMAIN, KETTEN, LAEDEN, LOGGER, PANEL, TITEL
 from .ha_listen import Listen
+from .ha_wahl import auswahl, beschreibe, ziel
 from .hilfen import AufgabeFehler
 from .ki import KI, KIFehler, ki_fuer
 from .konto import konten
 from .store import Speicher, neue_id
 
-PLATFORMS = [Platform.BUTTON, Platform.CALENDAR, Platform.SENSOR, Platform.TODO]
+PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.TODO]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 KI_SAETZE = {
     "not_granted": "Der KI-Zugang wurde abgelehnt. Prüfe den Zugang in den Einstellungen der Integration.",
@@ -56,6 +59,8 @@ class Brain:
         self.laeufe: dict[str, dict[str, Any]] = {}
         self._ki_bilder: dict[str, tuple[float, str, bytes]] = {}
         self.aufgaben = Aufgaben(self)
+        self.kalender = auswahl(hass, entry, "calendar")
+        self.kalender_schloss = asyncio.Lock()
         self.listen = Listen(self)
 
     def laeden(self) -> list[dict[str, Any]]:
@@ -72,13 +77,20 @@ class Brain:
         return out
 
     @callback
+    def ziel(self, art: str) -> str:
+        """Kalender oder Liste für Neues, leer wenn erst jemand wählen muss."""
+        return ziel(self.hass, self.entry, art, self.kalender if art == "calendar" else self.listen.listen)
+
+    @callback
     def vorgaben(self) -> None:
         """Was die Seite aus den Einstellungen wissen muss, in den Speicher legen."""
         o = self.entry.options
         k = o.get("kalender") or {}
-        ziel = {"schreib": k.get("schreiben") or "", "apple": bool(k), "ha": bool(o.get("ha_kalender"))}
-        if self.speicher.einstellung("kalender") != ziel:
-            self.speicher.setze("settings", "kalender", ziel)
+        alt = self.speicher.einstellung("kalender")
+        direkt = bool(k) and not self.kalender
+        neu = {"schreib": k.get("schreiben") or "" if direkt else "", "apple": direkt, "ha": beschreibe(self.hass, self.kalender, alt.get("ha")), "neu": self.ziel("calendar")}
+        if alt != neu:
+            self.speicher.setze("settings", "kalender", neu)
         ha_kalender.putze(self)
         self.listen.vorgabe()
 
@@ -90,7 +102,7 @@ class Brain:
         """Was die Seite über die Einrichtung wissen muss."""
         o, ki = self.entry.options, self.ki_von(nutzer)
         return {
-            "version": self.version, "ki": {"anbieter": ki.name, "modell": ki.modell, "tarif": self.persoenlich is not None} if ki else None, "ki_konto_fehlt": self.ki is not None and ki is None, "laeden": self.laeden(), "post": bool(o.get("post")), "kalender": bool(o.get("kalender") or o.get("ha_kalender")),
+            "version": self.version, "ki": {"anbieter": ki.name, "modell": ki.modell, "tarif": self.persoenlich is not None} if ki else None, "ki_konto_fehlt": self.ki is not None and ki is None, "laeden": self.laeden(), "post": bool(o.get("post")), "kalender": bool(o.get("kalender") or self.kalender),
             "bericht": bool((o.get("bericht") or {}).get("ziele")), "schluessel": self.schluessel,
         }
 
@@ -163,6 +175,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Familien Brain starten."""
     version = str((await async_get_integration(hass, DOMAIN)).version)
+    # Eigener Kalender und eigene To-do-Liste gab es bis 1.2.0
+    r = er.async_get(hass)
+    for art, alt in (("calendar", "familie"), ("todo", "todos")):
+        if e := r.async_get_entity_id(art, DOMAIN, f"{DOMAIN}_{alt}"):
+            r.async_remove(e)
     b = Brain(hass, entry, version)
     if not b.speicher.geladen:
         await b.speicher.laden()
@@ -179,6 +196,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(b.aufgaben.halt)
     b.listen.starte()
     entry.async_on_unload(b.listen.halt)
+
+    @callback
+    def neu_waehlen(*_: Any) -> None:
+        """Ohne eigene Auswahl kommen neue Kalender und Listen von selbst dazu."""
+        if auswahl(hass, entry, "calendar") != b.kalender or auswahl(hass, entry, "todo") != b.listen.listen:
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+
+    entry.async_on_unload(hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, neu_waehlen))
+    entry.async_on_unload(async_at_started(hass, neu_waehlen))
     entry.async_on_unload(entry.add_update_listener(_neu_laden))
     return True
 

@@ -70,20 +70,11 @@ async def test_entitaeten(hass, brain):
     s.setze("termine", "t", {"title": "Fest", "date": plus(t, 1), "until": plus(t, 3), "time": "10:00", "end": "12:00", "who": ["Test"], "repeat": ""})
     await hass.async_block_till_done()
     ids = {e.unique_id.removeprefix(DOMAIN + "_"): e.entity_id for e in __import__("homeassistant.helpers.entity_registry", fromlist=["x"]).async_get(hass).entities.values()}
-    assert len(hass.states.async_entity_ids()) >= 12
+    assert len(hass.states.async_entity_ids()) >= 10
     essen = next(x for x in hass.states.async_all("sensor") if x.state == "Nudeln")
     assert essen.attributes["minuten"] == 20
-    todos = next(x.entity_id for x in hass.states.async_all("todo") if "to_dos" in x.entity_id)
-    await hass.services.async_call("todo", "update_item", {"item": "Müll", "status": "completed"}, target={"entity_id": todos}, blocking=True)
-    x = s.hole("todos", "a")
-    assert not x["done"] and x["due"] > t and x["lastDone"] == t
-    kal = hass.states.async_entity_ids("calendar")[0]
-    n = dt_util.now()
-    r = await hass.services.async_call("calendar", "get_events", {"start_date_time": n, "end_date_time": n + timedelta(days=9)}, target={"entity_id": kal}, blocking=True, return_response=True)
-    ev = [e for e in r[kal]["events"] if e["summary"] == "Fest"]
-    assert len(ev) == 1 and ev[0]["start"][:10] == plus(t, 1) and ev[0]["end"][:16] == plus(t, 3) + "T12:00"
-    await hass.services.async_call("calendar", "create_event", {"summary": "Neu", "start_date": plus(t, 5), "end_date": plus(t, 6)}, target={"entity_id": kal}, blocking=True)
-    assert any(x["title"] == "Neu" and x["date"] == plus(t, 5) and not x["until"] for x in s.alle("termine"))
+    # Kalender und To-do-Liste kommen aus Home Assistant, eigene gibt es nicht
+    assert not hass.states.async_entity_ids("calendar") and len(hass.states.async_entity_ids("todo")) == 1
     assert ids
 
 

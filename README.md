@@ -7,11 +7,11 @@ Der Familienassistent als eigene Seite in der Seitenleiste von Home Assistant. Z
 | Karl Kapitän | nimmt alles entgegen, beantwortet Fragen und verteilt Aufträge |
 | Gustav Gabel | Essensplan, Rezepte (auch per Link oder Foto), Einkaufszettel, Brotdosen |
 | Stella Sternchen | Kinderaufgaben, Sterne und Belohnungen |
-| Toni Tutdas | To-dos der Erwachsenen |
+| Toni Tutdas | To-dos der Erwachsenen aus den Listen von Home Assistant |
 | Pia Pflaster | Hausapotheke mit Barcode-Scan und Ablaufdaten |
 | Rudi Rabatt | Wochenangebote passend zum Einkaufszettel |
 | Willi Wanderlust | Ausflugsideen in der Nähe |
-| Tilda Termin | Familienkalender, auf Wunsch abgeglichen mit Apple (CalDAV) |
+| Tilda Termin | Familienkalender aus den Kalendern von Home Assistant |
 | Emil Mail | liest das Familienpostfach (IMAP) und fasst zusammen |
 | Frieda Flitz | Morgenbericht als Mitteilung aufs Handy |
 
@@ -33,9 +33,9 @@ Danach steht „Familien Brain“ in der Seitenleiste.
 Bei der Einrichtung wählst du die KI. Alles andere steht danach unter **Konfigurieren** bei der Integration:
 
 - **KI-Zugang:** drei Wege, siehe unten. Ohne KI funktionieren alle Listen von Hand.
-- **Kalender aus Home Assistant:** Kalender, die es dort schon gibt, zum Beispiel aus der CalDAV-Integration. Tilda zeigt sie an und liest sie alle halbe Stunde neu. Geändert werden sie nicht, denn CalDAV-Kalender lassen in Home Assistant nur das Anlegen zu, nicht das Ändern und Löschen.
-- **To-do-Listen aus Home Assistant:** zum Beispiel „Lokale To-do-Liste“. Änderungen gelten auf beiden Seiten. Haben sich beide zugleich geändert, gewinnt Home Assistant. Wer etwas macht und Wiederholungen stehen nur im Familien Brain.
-- **Apple-Kalender direkt verbinden:** nur nötig, wenn Termine aus dem Familien Brain auch in den Apple-Kalender sollen. Du brauchst die Apple-ID und ein [app-spezifisches Passwort](https://support.apple.com/de-de/102654). Du wählst, welche Kalender gelesen werden und in welchen die App schreibt. Fremde Einträge ändert sie nie. Andere CalDAV-Dienste gehen über die Adresse.
+- **Kalender aus Home Assistant:** Einen eigenen Kalender hat das Familien Brain nicht. Es nutzt die Kalender, die es in Home Assistant schon gibt, zum Beispiel aus der CalDAV-Integration, ohne Auswahl alle. Neue Termine legt es etwa zehn Sekunden nach dem Eintragen dort an; so lange lassen sie sich zurücknehmen. Gibt es mehrere Kalender, wähle, in welchen Neues kommt. Bestehende Termine änderst und löschst du in der Kalender-App, denn für CalDAV-Kalender bietet Home Assistant nur das Anlegen an.
+- **To-do-Listen aus Home Assistant:** Auch eine eigene To-do-Liste gibt es nicht. Ohne Auswahl nutzt das Familien Brain alle Listen aus „Lokale To-do-Liste“. Änderungen gelten auf beiden Seiten. Haben sich beide zugleich geändert, gewinnt Home Assistant. Gibt es mehrere Listen, wähle, auf welche Neues kommt. Wer etwas macht und Wiederholungen stehen nur im Familien Brain.
+- **Apple-Kalender direkt verbinden:** nur ohne Kalender in Home Assistant. Sobald es dort welche gibt, gelten diese. Du brauchst die Apple-ID und ein [app-spezifisches Passwort](https://support.apple.com/de-de/102654). Du wählst, welche Kalender gelesen werden und in welchen die App schreibt. Fremde Einträge ändert sie nie. Andere CalDAV-Dienste gehen über die Adresse.
 - **Postfach:** IMAP über SSL. Es wird nur gelesen, nichts gelöscht, verschoben oder gesendet.
 - **Morgenbericht und Wetter:** Geräte mit der Home-Assistant-App und eine Wetter-Entität. Antippen öffnet nur die App, auf Wunsch gleich das Familien Brain.
 - **Läden für die Angebote:** Bei Kaufland gehört die Filialnummer dazu.
@@ -77,7 +77,7 @@ data:
 response_variable: ergebnis
 ```
 
-Dazu gibt es Knöpfe für die Aufgaben, einen Kalender, To-do-Listen für To-dos und Einkauf und Sensoren für das Essen, wichtige Post und den Tag im Überblick.
+Dazu gibt es Knöpfe für die Aufgaben, eine To-do-Liste für den Einkauf und Sensoren für das Essen, wichtige Post und den Tag im Überblick.
 
 ## Datenschutz
 

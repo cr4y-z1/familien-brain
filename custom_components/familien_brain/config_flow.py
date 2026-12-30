@@ -19,6 +19,7 @@ from .aufgaben import lies_zeiten
 from .caldav import START, CalDAV, KalenderFehler
 from .const import CHATGPT, CHATGPT_KONTO, CLAUDE, DOMAIN, KETTEN, LOGGER, MODELL_CLAUDE, OHNE, TAGE, TITEL, ZEITEN
 from .daten import DatenFehler, lies
+from .ha_wahl import SCHLUESSEL, auswahl, nimmt_neues, ziel
 from .ki import KIFehler, ki_fuer
 from .konto import Anmeldung, KontoFehler, konten
 from .post import PostFehler, pruefe
@@ -227,7 +228,7 @@ class Einstellungen(_KISchritte, OptionsFlow):
 
     async def async_step_init(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Übersicht."""
-        return self.async_show_menu(step_id="init", menu_options=["ki", "ha_kalender", "todo_listen", "kalender", "post", "bericht", "laeden", "zeiten", "daten"])
+        return self.async_show_menu(step_id="init", menu_options=["ki", "ha_kalender", "todo_listen", *(["kalender"] if self.config_entry.options.get("kalender") or not auswahl(self.hass, self.config_entry, "calendar") else []), "post", "bericht", "laeden", "zeiten", "daten"])
 
     async def async_step_ki(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
         """KI."""
@@ -243,25 +244,34 @@ class Einstellungen(_KISchritte, OptionsFlow):
         eigene = [e.entity_id for e in er.async_entries_for_config_entry(r, self.config_entry.entry_id) if e.domain == art]
         return s.EntitySelector(s.EntitySelectorConfig(domain=art, exclude_entities=eigene, multiple=not nur_neu))
 
+    async def _ha_seite(self, art: str, x: dict[str, Any] | None) -> ConfigFlowResult:
+        """Was gelesen wird und wohin Neues kommt."""
+        fehler, (name, feld) = {}, SCHLUESSEL[art]
+        if x is not None:
+            wahl, neu = x.get(feld) or [], x.get("neu") or ""
+            if neu and neu not in wahl:
+                fehler["neu"] = "nicht_gewaehlt"
+            elif neu and not nimmt_neues(self.hass, neu):
+                fehler["neu"] = "nur_lesbar"
+            elif not neu and sum(nimmt_neues(self.hass, e) for e in wahl) > 1:
+                fehler["neu"] = "ziel_fehlt"
+            else:
+                return self._speichern(name, {feld: wahl, "neu": neu})
+            v = x
+        else:
+            wahl = auswahl(self.hass, self.config_entry, art)
+            v = {feld: wahl, "neu": ziel(self.hass, self.config_entry, art, wahl)}
+        return self.async_show_form(step_id=name, errors=fehler, data_schema=vol.Schema({
+            vol.Optional(feld, default=v.get(feld) or []): self._aus_ha(art), vol.Optional("neu", description={"suggested_value": v.get("neu") or None}): self._aus_ha(art, nur_neu=True),
+        }))
+
     async def async_step_ha_kalender(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Kalender, die Home Assistant schon kennt."""
-        if x is not None:
-            return self._speichern("ha_kalender", x.get("lesen") or [])
-        return self.async_show_form(step_id="ha_kalender", data_schema=vol.Schema({vol.Optional("lesen", default=self.config_entry.options.get("ha_kalender") or []): self._aus_ha("calendar")}))
+        return await self._ha_seite("calendar", x)
 
     async def async_step_todo_listen(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
         """To-do-Listen, die Home Assistant schon kennt."""
-        fehler, alt = {}, self.config_entry.options.get("todo_listen") or {}
-        if x is not None:
-            listen, neu = x.get("listen") or [], x.get("neu") or ""
-            if not neu or neu in listen:
-                return self._speichern("todo_listen", {"listen": listen, "neu": neu} if listen else None)
-            fehler["neu"] = "liste_fehlt"
-        v = x if x is not None else alt
-        return self.async_show_form(step_id="todo_listen", errors=fehler, data_schema=vol.Schema({
-            vol.Optional("listen", default=v.get("listen") or []): self._aus_ha("todo"),
-            vol.Optional("neu", description={"suggested_value": v.get("neu") or None}): self._aus_ha("todo", nur_neu=True),
-        }))
+        return await self._ha_seite("todo", x)
 
     # Kalender direkt bei Apple
     async def async_step_kalender(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:

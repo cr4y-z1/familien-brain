@@ -239,21 +239,25 @@
       },
       "ha_kalender": {
         "title": "Calendars from Home Assistant",
-        "description": "Choose calendars that already exist in Home Assistant, for example from the CalDAV integration. They are shown and read again every half hour, never changed.",
+        "description": "Familien Brain has no calendar of its own. It uses the calendars that already exist in Home Assistant, for example from the CalDAV integration. Without a selection it shows all of them.",
         "data": {
-          "lesen": "Show these calendars"
+          "lesen": "Show these calendars",
+          "neu": "New events go to this calendar"
+        },
+        "data_description": {
+          "neu": "Events from Karl and from mail go there too. You can pick another one when adding an event."
         }
       },
       "todo_listen": {
         "title": "To-do lists from Home Assistant",
-        "description": "Choose lists that already exist in Home Assistant, for example from Local To-do. Changes apply on both sides. Assignees and repetition are only kept in Familien Brain.",
+        "description": "Familien Brain has no to-do list of its own. It uses lists that already exist in Home Assistant, for example from Local To-do. Changes apply on both sides. Only assignees and repetition are kept in Familien Brain.",
         "data": {
           "listen": "Show these lists",
           "neu": "New to-dos go to this list"
         },
         "data_description": {
           "listen": "Removing a list only removes it from Familien Brain.",
-          "neu": "Leave empty to keep new to-dos in Familien Brain only."
+          "neu": "To-dos from Karl and from mail go there too."
         }
       }
     },
@@ -278,7 +282,9 @@
       "anmeldung_abgelehnt": "OpenAI did not accept the sign-in. Open the link above again.",
       "anderes_konto": "This is a different ChatGPT account than before. Use the same one, or add it as another account.",
       "nutzer_fehlt": "Pick at least one user.",
-      "liste_fehlt": "This list is not selected above."
+      "nicht_gewaehlt": "This is not selected above.",
+      "nur_lesbar": "Nothing can be added there.",
+      "ziel_fehlt": "Choose where new entries go."
     },
     "abort": {
       "nicht_bereit": "Familien Brain is not running."
@@ -350,11 +356,6 @@
         "name": "Send morning report"
       }
     },
-    "calendar": {
-      "familie": {
-        "name": "Family calendar"
-      }
-    },
     "sensor": {
       "essen": {
         "name": "Dinner today"
@@ -367,9 +368,6 @@
       }
     },
     "todo": {
-      "todos": {
-        "name": "To-dos"
-      },
       "einkauf": {
         "name": "Shopping, added manually"
       }

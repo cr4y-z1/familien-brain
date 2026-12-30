@@ -21,7 +21,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .hilfen import arr, heute, ist_tag, jetzt, kurz, ms, plus
-from .kalender import WIEDERHOLT, ics
+from .kalender import WIEDERHOLT, ics, regel
 from .store import Speicher
 
 START = "https://caldav.icloud.com/"
@@ -104,16 +104,7 @@ def kern(kennung: str, t: dict[str, Any], zone: str | None) -> list[str]:
         ende = ";VALUE=DATE:" + _z(plus(letzter, 1))
     zeilen = [f"UID:familienbrain-{kennung}", "SUMMARY:" + _text(t["title"]), "DTSTART" + ab, "DTEND" + ende]
     if t.get("repeat") in WIEDERHOLT:
-        rep, tag = t["repeat"], int(t["date"][8:])
-        r = "RRULE:FREQ=" + {"tag": "DAILY", "woche": "WEEKLY", "monat": "MONTHLY", "jahr": "YEARLY"}[rep]
-        if (t.get("every") or 1) > 1:
-            r += f";INTERVAL={t['every']}"
-        # Die App nimmt am Monatsende den letzten vorhandenen Tag, Apple würde den Monat überspringen
-        if tag > 28 and (rep == "monat" or t["date"][5:] == "02-29"):
-            r += (";BYMONTH=2" if rep == "jahr" else "") + ";BYMONTHDAY=" + ",".join(str(x) for x in range(28, tag + 1)) + ";BYSETPOS=-1"
-        if t.get("stop"):
-            r += ";UNTIL=" + (datetime.fromisoformat(t["stop"] + "T23:59:59").replace(tzinfo=jetzt().tzinfo).astimezone(UTC).strftime("%Y%m%dT%H%M%SZ") if zeit else _z(t["stop"]))
-        zeilen.append(r)
+        zeilen.append("RRULE:" + regel(t, t.get("stop") or ""))
         zeilen.extend("EXDATE" + (am(k, zeit) if zeit else ";VALUE=DATE:" + _z(k)) for k in arr(t.get("skip")))
     if t.get("place"):
         zeilen.append("LOCATION:" + _text(t["place"]))

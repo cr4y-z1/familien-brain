@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import calendar as cal
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 import re
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -28,6 +28,20 @@ def _weiter(k: str, art: str, n: int, tag: int) -> str:
         return schritt(k, art, n)
     d = date.fromisoformat(k)
     return monatstag(d.year, d.month - 1 + n * (12 if art == "jahr" else 1), tag)
+
+
+def regel(t: dict[str, Any], stop: str) -> str:
+    """Wiederholung als RRULE ohne Namen."""
+    rep, tag = t["repeat"], int(t["date"][8:])
+    r = "FREQ=" + {"tag": "DAILY", "woche": "WEEKLY", "monat": "MONTHLY", "jahr": "YEARLY"}[rep]
+    if (t.get("every") or 1) > 1:
+        r += f";INTERVAL={t['every']}"
+    # Die App nimmt am Monatsende den letzten vorhandenen Tag, Apple würde den Monat überspringen
+    if tag > 28 and (rep == "monat" or t["date"][5:] == "02-29"):
+        r += (";BYMONTH=2" if rep == "jahr" else "") + ";BYMONTHDAY=" + ",".join(str(x) for x in range(28, tag + 1)) + ";BYSETPOS=-1"
+    if stop:
+        r += ";UNTIL=" + (datetime.fromisoformat(stop + "T23:59:59").replace(tzinfo=jetzt().tzinfo).astimezone(UTC).strftime("%Y%m%dT%H%M%SZ") if t.get("time") else stop.replace("-", ""))
+    return r
 
 
 def naechster(x: dict[str, Any]) -> str:
@@ -78,7 +92,7 @@ def tage(s: Speicher, a: str, b: str) -> dict[str, list[dict[str, Any]]]:
             continue
         for x in arr(c.get("items")):
             if ist_tag(x.get("d")):
-                rein({"src": c["id"], "id": c["id"], "title": str(x.get("t") or "Ohne Titel"), "time": x.get("s") or "", "end": x.get("e") or "", "who": arr(c.get("who")), "place": x.get("p") or "", "repeat": "", "until": x.get("x") or ""}, x["d"])
+                rein({"src": c["id"], "id": c["id"], "title": str(x.get("t") or "Ohne Titel"), "time": x.get("s") or "", "end": x.get("e") or "", "who": arr(x.get("w")) or arr(c.get("who")), "place": x.get("p") or "", "repeat": "", "until": x.get("x") or ""}, x["d"])
     for x in s.alle("outings"):
         if ist_tag(x.get("plan")):
             rein({"src": "ausflug", "id": x["id"], "title": str(x.get("title") or ""), "time": "", "end": "", "who": [], "place": x.get("where") or "", "repeat": "", "until": ""}, x["plan"])
