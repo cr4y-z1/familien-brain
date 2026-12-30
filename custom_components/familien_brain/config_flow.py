@@ -302,14 +302,16 @@ class Einstellungen(_KISchritte, OptionsFlow):
     # Zeiten
     async def async_step_zeiten(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Wann die Mitarbeiter von selbst arbeiten."""
-        fehler = {}
+        fehler, alt = {}, self.config_entry.options.get("zeiten") or {}
+        # Kalender aus Home Assistant liest das Familien Brain laufend; feste Zeiten braucht nur die direkte Verbindung zu Apple
+        namen = [n for n in ZEITEN if n != "kalender" or (self.config_entry.options.get("kalender") and not auswahl(self.hass, self.config_entry, "calendar"))]
         if x is not None:
-            fehler = {n: "zeit" for n in ZEITEN if lies_zeiten(x.get(n, "")) is None}
+            fehler = {n: "zeit" for n in namen if lies_zeiten(x.get(n, "")) is None}
             if not fehler:
-                return self._speichern("zeiten", {**{n: x.get(n, "") for n in ZEITEN}, **{f"{n}_tage": x.get(f"{n}_tage", []) for n in TAGE}})
-        v = x if x is not None else {**ZEITEN, **{f"{n}_tage": t for n, t in TAGE.items()}, **(self.config_entry.options.get("zeiten") or {})}
+                return self._speichern("zeiten", {**{n: alt[n] for n in ZEITEN if n in alt}, **{n: x.get(n, "") for n in namen}, **{f"{n}_tage": x.get(f"{n}_tage", []) for n in TAGE}})
+        v = x if x is not None else {**ZEITEN, **{f"{n}_tage": t for n, t in TAGE.items()}, **alt}
         felder: dict[Any, Any] = {}
-        for n in ZEITEN:
+        for n in namen:
             felder[vol.Optional(n, description={"suggested_value": v.get(n, "")})] = TEXT
             if n in TAGE:
                 felder[vol.Optional(f"{n}_tage", default=v.get(f"{n}_tage", []))] = _wahl([str(i) for i in range(7)], "tage", multiple=True)

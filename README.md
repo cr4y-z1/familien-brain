@@ -39,7 +39,7 @@ Bei der Einrichtung wählst du die KI. Alles andere steht danach unter **Konfigu
 - **Postfach:** IMAP über SSL. Es wird nur gelesen, nichts gelöscht, verschoben oder gesendet.
 - **Morgenbericht und Wetter:** Geräte mit der Home-Assistant-App und eine Wetter-Entität. Antippen öffnet nur die App, auf Wunsch gleich das Familien Brain.
 - **Läden für die Angebote:** Bei Kaufland gehört die Filialnummer dazu.
-- **Feste Zeiten:** Wann die Mitarbeiter von selbst arbeiten. Leer heißt: nur auf Zuruf.
+- **Feste Zeiten:** Wann die Mitarbeiter von selbst arbeiten. Leer heißt: nur auf Zuruf. Kalender aus Home Assistant brauchen keine festen Zeiten, sie werden laufend gelesen.
 - **Daten übernehmen oder sichern:** ZIP-Datei mit allen Einträgen und Fotos.
 
 Willst du Daten übernehmen, mach das zuerst und verbinde Kalender und Postfach danach. Lade die Seite in der Seitenleiste neu, nachdem du etwas geändert hast.

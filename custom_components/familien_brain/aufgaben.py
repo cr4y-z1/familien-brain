@@ -143,6 +143,8 @@ class Aufgaben:
         """Feste Zeiten und den Abgleich nach Änderungen einrichten."""
         o = self.b.entry.options.get("zeiten") or {}
         for name in ZEITEN:
+            if name == "kalender" and (self.b.kalender or not self.b.entry.options.get("kalender")):
+                continue
             tage = o.get(f"{name}_tage", TAGE.get(name))
             for h, m in lies_zeiten(o.get(name, ZEITEN[name])) or []:
                 self._ab.append(async_track_time_change(self.b.hass, self._zur_zeit(name, tage), hour=h, minute=m, second=random.randint(0, 50)))

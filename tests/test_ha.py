@@ -269,3 +269,29 @@ async def test_bearbeiten(hass, ha, hass_ws_client):
     assert (await tu("Turnen", 0))["success"]
     assert (await tu("Turnen", 1, "ab"))["success"]
     assert drin() == [("Turnfest", plus(h, 9), "17:00"), ("Turnen", plus(h, 16), "17:00")]
+
+
+async def test_feste_zeiten(hass, ha, monkeypatch):
+    """Für Kalender aus Home Assistant gibt es keine festen Zeiten, auch keine gespeicherten; für Apple direkt schon."""
+    from custom_components.familien_brain import aufgaben
+
+    alt = {"zeiten": {"kalender": "05:06", "post": ""}, "kalender": {"benutzer": "x", "passwort": "y", "lesen": []}}
+    zeiten = []
+    monkeypatch.setattr(aufgaben.Aufgaben, "_zur_zeit", lambda self, name, tage: zeiten.append(name) or (lambda _: None))
+    b = await start(hass, **alt)
+    o = hass.config_entries.options
+
+    async def felder():
+        f = await o.async_init(b.entry.entry_id)
+        f = await o.async_configure(f["flow_id"], {"next_step_id": "zeiten"})
+        return f, [str(k) for k in f["data_schema"].schema]
+
+    f, l = await felder()
+    assert "kalender" not in zeiten and "kalender" not in l and "post" in l
+    await o.async_configure(f["flow_id"], {"post": "06:00"})
+    await weiter(hass)
+    assert b.entry.options["zeiten"]["kalender"] == "05:06" and b.entry.options["zeiten"]["post"] == "06:00"
+    zeiten.clear()
+    hass.config_entries.async_update_entry(b.entry, options={**alt, "ha_kalender": {"lesen": [], "neu": ""}})
+    await weiter(hass)
+    assert "kalender" in zeiten and "kalender" in (await felder())[1]
