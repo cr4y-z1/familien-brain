@@ -179,7 +179,7 @@ button.re-neu{display:block;width:100%;text-align:left;padding-inline:14px;borde
 @media(max-width:720px){dialog.bearb{padding:0 14px 20px}.re-oben>div{display:flex;justify-content:space-between}.re-oben h2{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}#re-kopf{grid-template-columns:92px minmax(0,1fr);gap:10px}#re-kopf .row{gap:0}#re-kopf .bare{padding-inline:7px}.re-oben{margin-inline:-14px;padding:10px 14px}.re-z{grid-template-columns:88px minmax(0,1fr) 44px}}
 
 /* Spracheingabe */
-.mik{flex:none;min-width:46px;padding:10px}
+.mik{flex:none;min-width:46px;padding:10px}.mik,#cmd .pic{display:inline-grid;place-items:center}
 .mik[aria-pressed=true],#cmd .mik[aria-pressed=true]{background:#c8381a;color:#fff;animation:mik 1.4s ease-in-out infinite}
 @keyframes mik{50%{box-shadow:0 0 0 7px rgb(200 56 26/.28)}}
 @media(prefers-reduced-motion:reduce){.mik[aria-pressed=true]{animation:none!important;outline:3px solid #ffd34d}}

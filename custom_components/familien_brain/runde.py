@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.components import persistent_notification
 
 from . import eintraege as e
-from .hilfen import arr, heute, ist_tag, ms, plus, text, wtag
+from .hilfen import arr, heute, ist_tag, ist_uhr, ms, plus, text, wtag
 from .kalender import tage
 from .ki import Werkzeug
 from .store import SpeicherFehler
@@ -32,7 +32,7 @@ def _schema(need: list[str], **p: Any) -> dict[str, Any]:
 
 WERKZEUGE = [
     Werkzeug("lesen", "Liest eine Sammlung der App, je Eintrag mit id.", _schema(["sammlung"], sammlung={"type": "string", "enum": list(LESBAR)})),
-    Werkzeug("eintragen", "Legt einen Eintrag an. art todo: datum ist die Frist. art termin: datum ist Pflicht. art einkauf: titel ist der Artikel. art kinder: einmalige Kinderaufgabe. art ausflug: Ausflugsidee.",
+    Werkzeug("eintragen", "Legt einen Eintrag an. art todo: datum ist die Frist, zeit die Uhrzeit, falls genannt. art termin: datum ist Pflicht. art einkauf: titel ist der Artikel. art kinder: einmalige Kinderaufgabe. art ausflug: Ausflugsidee.",
              _schema(["art", "titel"], art={"type": "string", "enum": ["todo", "termin", "einkauf", "kinder", "ausflug"]}, titel=_T, datum={**_T, "description": "JJJJ-MM-TT"}, zeit={**_T, "description": "HH:MM"}, ende={**_T, "description": "HH:MM"}, ort=_T, menge=_T, wer=_T)),
     Werkzeug("essen_planen", "Plant für einen Tag ein Gericht: rezeptId aus recipes oder freier text.", _schema(["datum"], datum=_T, rezeptId=_T, text=_T)),
     Werkzeug("rezept_anlegen", "Legt ein Rezept im Rezeptbuch an.", _schema(["title", "ingredients", "steps"], title=_T, portions={"type": "number"}, minutes={"type": "number"}, prep={"type": "number"}, cook={"type": "number"}, level=_T, tags={"type": "array", "items": _T}, steps={"type": "array", "items": _T}, heads={"type": "array", "items": _T}, tips={"type": "array", "items": _T},
@@ -81,7 +81,7 @@ class _Lauf:
                 return e.kinderaufgabe(s, titel, tag)
             if art == "ausflug":
                 return e.ausflug(s, titel, x.get("ort") or "", tag)
-            return e.todo(s, titel, tag, x.get("wer") or "")
+            return e.todo(s, titel, tag, x.get("wer") or "", time=x["zeit"] if ist_tag(tag) and ist_uhr(x.get("zeit")) else "")
         if name == "essen_planen":
             if not ist_tag(x["datum"]) or x["datum"] < heute():
                 raise ValueError("datum ungültig oder vergangen")

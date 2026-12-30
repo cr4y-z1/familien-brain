@@ -1,7 +1,7 @@
 """Ausgewählte To-do-Listen aus Home Assistant bei Toni zeigen und in beide Richtungen abgleichen.
 
 Die To-dos selbst liegen in Home Assistant. todos ist die Kopie für die App, das Feld liste nennt die Entität; ohne liste wartet ein To-do noch auf seine Liste. Wer und Wiederholung kennt nur die App.
-Den zuletzt abgeglichenen Stand hält settings/todo_sync {t: {id: {l, u, t, d, f}}}. Haben sich beide Seiten geändert, gewinnt Home Assistant.
+Den zuletzt abgeglichenen Stand hält settings/todo_sync {t: {id: {l, u, t, d, f}}}; d ist JJJJ-MM-TT oder JJJJ-MM-TTTHH:MM. Haben sich beide Seiten geändert, gewinnt Home Assistant.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGGER
 from .ha_wahl import auswahl, beschreibe
-from .hilfen import heute, ms, text
+from .hilfen import heute, ist_uhr, ms, text
 from .kalender import WIEDERHOLT, naechster
 
 if TYPE_CHECKING:
@@ -33,7 +33,16 @@ F = TodoListEntityFeature
 def _tag(x: TodoItem) -> str:
     if x.due is None:
         return ""
-    return dt_util.as_local(x.due).date().isoformat() if isinstance(x.due, datetime) else x.due.isoformat()
+    return dt_util.as_local(x.due).strftime("%Y-%m-%dT%H:%M") if isinstance(x.due, datetime) else x.due.isoformat()
+
+
+def _wann(tag: str, zeit: Any) -> str:
+    return f"{tag}T{zeit}" if tag and ist_uhr(zeit) else tag
+
+
+def _felder(d: str) -> dict[str, Any]:
+    """Fälligkeit in den Feldern der App."""
+    return {"due": d[:10], "time": d[11:], "day": int(d[8:10] or 0)}
 
 
 def _werte(x: TodoItem) -> dict[str, Any]:
@@ -41,7 +50,14 @@ def _werte(x: TodoItem) -> dict[str, Any]:
 
 
 def _eigene(d: dict[str, Any]) -> dict[str, Any]:
-    return {"t": text(d.get("title")), "d": d.get("due") or "", "f": bool(d.get("done"))}
+    return {"t": text(d.get("title")), "d": _wann(d.get("due") or "", d.get("time")), "f": bool(d.get("done"))}
+
+
+def _frist(d: str, kann: int) -> dict[str, str]:
+    """Fälligkeit in den Feldern von Home Assistant."""
+    if len(d) > 10 and kann & F.SET_DUE_DATETIME_ON_ITEM:
+        return {"due_datetime": d.replace("T", " ") + ":00"}
+    return {"due_date": d[:10]} if d else {}
 
 
 class Listen:
@@ -173,28 +189,31 @@ class Listen:
         basis, dort, hier = {k: z[k] for k in "tdf"}, _werte(x), _eigene(d)
         if not kann & F.SET_DUE_DATE_ON_ITEM:
             dort["d"] = basis["d"] = hier["d"]
+        elif not kann & F.SET_DUE_DATETIME_ON_ITEM and dort["d"] == basis["d"][:10]:
+            # Diese Liste kennt nur Tage, die Uhrzeit merkt sich die App
+            dort["d"] = basis["d"]
         soll = {k: dort[k] if dort[k] != basis[k] or not kann & F.UPDATE_TODO_ITEM else hier[k] for k in "tdf"}
-        mehr: dict[str, Any] = {"day": int(soll["d"][8:] or 0)} if soll["d"] != hier["d"] else {}
+        mehr: dict[str, Any] = _felder(soll["d"]) if soll["d"] != hier["d"] else {}
         if soll["f"] and not hier["f"]:
             mehr["doneAt"] = ms()
             if d.get("repeat") in WIEDERHOLT and kann & F.UPDATE_TODO_ITEM:
                 # Wiederkehrendes rückt wie in der App auf den nächsten Termin
-                soll.update(f=False, d=naechster(d))
-                mehr = {"lastDone": heute()}
+                soll.update(f=False, d=_wann(naechster(d), d.get("time")))
+                mehr = {**_felder(soll["d"]), "lastDone": heute()}
         if soll != hier or (x.description or "") != (d.get("notiz") or ""):
-            s.aendere("todos", i, {"title": soll["t"], "done": soll["f"], "due": soll["d"], **mehr, "notiz": text(x.description, 1000)})
-        if soll != dort and not await self._aendere(z["l"], z["u"], dort, soll):
+            s.aendere("todos", i, {"title": soll["t"], "done": soll["f"], **mehr, "notiz": text(x.description, 1000)})
+        if soll != dort and not await self._aendere(z["l"], z["u"], dort, soll, kann):
             return
         st[i] = {"l": z["l"], "u": z["u"], **soll}
 
-    async def _aendere(self, e: str, uid: str, alt: dict[str, Any], neu: dict[str, Any]) -> bool:
+    async def _aendere(self, e: str, uid: str, alt: dict[str, Any], neu: dict[str, Any], kann: int) -> bool:
         daten: dict[str, Any] = {"item": uid}
         if neu["t"] != alt["t"]:
             daten["rename"] = neu["t"]
         if neu["f"] != alt["f"]:
             daten["status"] = "completed" if neu["f"] else "needs_action"
         if neu["d"] != alt["d"]:
-            daten["due_date"] = neu["d"] or None
+            daten |= _frist(neu["d"], kann) or {"due_date": None}
         return await self._ruf("update_item", e, daten)
 
     async def _unbekannt(self, st: dict[str, dict[str, Any]], e: str, x: TodoListEntity) -> None:
@@ -217,8 +236,8 @@ class Listen:
                         s.aendere("todos", i, {"liste": ziel})
                     continue
                 vor = {t.uid for t in x.todo_items or []}
-                mit_tag = soll["d"] and kann & F.SET_DUE_DATE_ON_ITEM
-                if not await self._ruf("add_item", e, {"item": soll["t"], **({"due_date": soll["d"]} if mit_tag else {})}):
+                frist = _frist(soll["d"], kann) if kann & F.SET_DUE_DATE_ON_ITEM else {}
+                if not await self._ruf("add_item", e, {"item": soll["t"], **frist}):
                     continue
                 self._angelegt.add(i)
                 da = next((t for t in frei() if t.uid not in vor), None)
@@ -236,5 +255,5 @@ class Listen:
             # Längst Erledigtes bleibt, wo es ist
             if w["f"] or w["t"] in wartet:
                 continue
-            i = s.neu("todos", {"title": w["t"], "who": "", "due": w["d"], "day": int(w["d"][8:] or 0), "repeat": "", "every": 1, "done": False, "liste": e, "notiz": text(t.description, 1000), "at": ms()})
+            i = s.neu("todos", {"title": w["t"], "who": "", **_felder(w["d"]), "repeat": "", "every": 1, "done": False, "liste": e, "notiz": text(t.description, 1000), "at": ms()})
             st[i] = {"l": e, "u": t.uid, **w}

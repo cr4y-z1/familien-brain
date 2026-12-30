@@ -77,8 +77,8 @@ class _Bau:
     def todos(self) -> str:
         t = heute()
         l = [x for x in self.s.alle("todos") if not x.get("done") and x.get("due") and (x["due"] == self.k or (self.k == t and x["due"] < self.k))]
-        l.sort(key=lambda x: x["due"])
-        return "✅ *To-dos*\n" + _liste([_s(x.get("title")) + (f" ({_s(x['who'])})" if x.get("who") else "") + (", überfällig" if x["due"] < self.k else "") for x in l]) if l else ""
+        l.sort(key=lambda x: x["due"] + (x.get("time") or ""))
+        return "✅ *To-dos*\n" + _liste([_s(x.get("title")) + (f", {x['time']} Uhr" if x.get("time") else "") + (f" ({_s(x['who'])})" if x.get("who") else "") + (", überfällig" if x["due"] < self.k else "") for x in l]) if l else ""
 
     def kinder(self) -> str:
         w = (date.fromisoformat(self.k).weekday() + 1) % 7

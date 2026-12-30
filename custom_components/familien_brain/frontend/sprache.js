@@ -96,7 +96,7 @@ FB.gesprochen=(s,o={})=>{
  mach(V+'(drei)?viertel\\s'+Z+'(?:\\suhr)?'+ENDE,(_,a,d,h)=>v(a)+st(vor(zahl(h)),d?45:15));
  const Z60=Z+'(?:\\suhr(?:\\sund)?\\s'+Z+'(?:\\sminuten)?(?!\\s?uhr)|[:.](\\d\\d)(?:\\suhr)?|\\suhr)'+ENDE;
  mach('\\s(von\\s)'+Z+'\\s(?:uhr\\s)?bis\\s'+Z+'(\\suhr)?(?=[\\s,!?])(?!\\s(?:'+TAGE+'|'+MON+'))',(x,a,h,h2)=>{h=zahl(h);h2=zahl(h2);if(h>24||h2>24)return x;const e=h2<=h&&h2+12<24?h2+12:h2;return' von '+st(h)+' bis '+st(e)});
- mach(V+Z60,(x,a,h,m,m2)=>{const n=zahl(h),k=m2!==undefined?Number(m2):m?zahl(m):0;if(n>24||k>59||n===24&&k)return x;return v(a)+st(n,k,/^0\d/.test(h))});
+ mach(V+Z60,(x,a,h,m,m2,wo,ganz)=>{/* 23.12. ist ein Tag, keine Uhrzeit */if(m2!==undefined&&!/[:u]/i.test(x.replace(a||'',''))&&ganz[wo+x.length]==='.'&&!/^(um|gegen|so|ung)/i.test(a||''))return x;const n=zahl(h),k=m2!==undefined?Number(m2):m?zahl(m):0;if(n>24||k>59||n===24&&k)return x;return v(a)+st(n,k,/^0\d/.test(h))});
  mach('\\s(um|ab|gegen)\\s'+Z+'(?=[\\s,!?]|\\.\\s)(?!\\s?uhr)',(x,a,h)=>{const n=zahl(h);return n>24?x:' '+a+' '+st(n)});
  mach('\\s(ab|bis|gegen)\\s(\\d\\d:\\d\\d)',(x,a,b)=>/ab|gegen/i.test(a)?' um '+b:x);
  r=r.trim().replace(/[.!?]+$/,'');return teil&&!hatZeit?r+' '+teil:r};

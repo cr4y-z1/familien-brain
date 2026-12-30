@@ -44,7 +44,7 @@ def zettel(s: Speicher, name: str, menge: str = "", von: str = "", ort: str = ""
 def todo(s: Speicher, titel: str, faellig: str = "", wer: str = "", **mehr: Any) -> str:
     """To-do anlegen."""
     faellig = faellig if ist_tag(faellig) else ""
-    return "todos/" + s.neu("todos", {"title": text(titel), "who": text(wer, 40), "due": faellig, "day": int(faellig[8:]) if faellig else 0, "repeat": "", "every": 1, "done": False, "liste": s.einstellung("todo_listen").get("neu") or "", **mehr, "at": ms()})
+    return "todos/" + s.neu("todos", {"title": text(titel), "who": text(wer, 40), "due": faellig, "time": "", "day": int(faellig[8:]) if faellig else 0, "repeat": "", "every": 1, "done": False, "liste": s.einstellung("todo_listen").get("neu") or "", **mehr, "at": ms()})
 
 
 def termin(s: Speicher, titel: str, tag: str, zeit: str = "", ende: str = "", ort: str = "", **mehr: Any) -> str:
@@ -115,7 +115,7 @@ def listen(s: Speicher) -> str:
     t = heute()
     k = [[d, e["time"], e["title"]] for d, l in tage(s, t, plus(t, 60)).items() for e in l][:200]
     return "\n".join((
-        "TO-DOS (Titel, Frist): " + sicher([[x.get("title"), x.get("due")] for x in s.alle("todos") if not x.get("done")][:100]),
+        "TO-DOS (Titel, Frist, Uhrzeit): " + sicher([[x.get("title"), x.get("due"), x.get("time") or ""] for x in s.alle("todos") if not x.get("done")][:100]),
         "KALENDER (Tag, Uhrzeit, Titel): " + sicher(k),
         "KINDERAUFGABEN: " + sicher([x.get("title") for x in s.alle("chores")][:80]),
         "EINKAUFSZETTEL, von Hand ergänzt: " + sicher([x.get("name") for x in s.alle("extras") if not x.get("done")][:80]),

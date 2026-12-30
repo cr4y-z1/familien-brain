@@ -295,3 +295,44 @@ async def test_feste_zeiten(hass, ha, monkeypatch):
     hass.config_entries.async_update_entry(b.entry, options={**alt, "ha_kalender": {"lesen": [], "neu": ""}})
     await weiter(hass)
     assert "kalender" in zeiten and "kalender" in (await felder())[1]
+
+
+async def test_uhrzeit(hass, ha):
+    """Fällige Uhrzeiten gehen in beide Richtungen; Listen ohne Uhrzeit überschreiben sie nicht."""
+    m = plus(heute(), 1)
+    await ruf(hass, "add_item", item="Anruf", due_datetime=f"{m} 14:30:00")
+    b = await start(hass)
+    s = b.speicher
+    (a,) = s.alle("todos")
+    assert (a["due"], a["time"], a["day"]) == (m, "14:30", int(m[8:]))
+    i = todo(s, "Reifen", m, time="17:00").split("/")[1]
+    s.aendere("todos", a["id"], {"time": ""})
+    await weiter(hass)
+    h = await liste(hass)
+    assert h["Anruf"]["due"] == m and dt_util.parse_datetime(h["Reifen"]["due"]) == datetime.fromisoformat(m + "T17:00").replace(tzinfo=dt_util.get_default_time_zone())
+    await ruf(hass, "update_item", item="Reifen", due_datetime=f"{m} 18:15:00")
+    await weiter(hass)
+    assert s.hole("todos", i)["time"] == "18:15"
+    s.aendere("todos", i, {"due": "", "time": ""})
+    await weiter(hass)
+    assert "due" not in (await liste(hass))["Reifen"]
+
+    # Wiederkehrendes behält die Uhrzeit
+    s.aendere("todos", i, {"due": heute(), "time": "08:00", "repeat": "tag"})
+    await weiter(hass)
+    await ruf(hass, "update_item", item="Reifen", status="completed")
+    await weiter(hass)
+    d = s.hole("todos", i)
+    assert (d["due"], d["time"], d["done"]) == (m, "08:00", False)
+
+    # Eine Liste, die nur Tage kennt
+    from homeassistant.components.todo import TodoListEntityFeature
+    from homeassistant.components.todo.const import DATA_COMPONENT
+
+    hass.data[DATA_COMPONENT].get_entity(L)._attr_supported_features &= ~TodoListEntityFeature.SET_DUE_DATETIME_ON_ITEM
+    s.aendere("todos", i, {"due": plus(m, 1), "time": "09:00", "repeat": ""})
+    n = todo(s, "Neu", m, time="10:00").split("/")[1]
+    await weiter(hass)
+    h = await liste(hass)
+    assert (h["Reifen"]["due"], h["Neu"]["due"]) == (plus(m, 1), m)
+    assert (s.hole("todos", i)["time"], s.hole("todos", n)["time"]) == ("09:00", "10:00")

@@ -42,7 +42,7 @@ function tage(a,b){
   if(!e.repeat){go(t.date);continue}
   const ev=t.every||1,unit=e.repeat==='tag'?ev:e.repeat==='woche'?7*ev:e.repeat==='monat'?31*ev:366*ev;
   for(let i=Math.max(0,Math.floor((nr(a)-len-nr(t.date))/unit));i<5000;i++){const k=step(t.date,e.repeat,i*ev);if(k>b||(t.stop&&k>t.stop))break;go(k)}}
- for(const c of K)if(!c.hidden)for(const x of arr(c.items))if(isDate(x.d))put({src:c.id,id:c.id,title:String(x.t||'Ohne Titel'),time:x.s||'',end:x.e||'',who:arr(x.w).length?arr(x.w):arr(c.who),place:x.p||'',repeat:'',until:isDate(x.x)?x.x:'',cal:c.name,it:x},x.d);
+ for(const c of K)if(!c.hidden)for(const x of sicht(c))if(isDate(x.d))put({src:c.id,id:c.id,title:String(x.t||'Ohne Titel'),time:x.s||'',end:x.e||'',who:arr(x.w).length?arr(x.w):arr(c.who),place:x.p||'',repeat:'',until:isDate(x.x)?x.x:'',cal:c.name,it:x},x.d);
  /* geplante Ausflüge von Willi, nur zur Ansicht */
  for(const x of O)if(isDate(x.plan))put({src:'ausflug',id:x.id,title:x.title,time:'',end:'',who:[],place:x.where||'',repeat:'',until:''},x.plan);
  for(const k in out)out[k].sort((x,y)=>(x.time||'')<(y.time||'')?-1:(x.time||'')>(y.time||'')?1:x.title.localeCompare(y.title,'de'));
@@ -152,6 +152,17 @@ FB.terminWeg=async id=>nochHier(id)&&FB.del('termine/'+id);
 const darf=e=>{const c=FB.get('kalender',e?.src);return !!e?.it?.u&&c?.kind==='ha'&&arr(apple().ha).some(h=>h.id===c.quelle&&h.aendern)};
 const kurzId=e=>{let h=5381;for(const x of e.src+'|'+e.it.u+'|'+(e.it.r||''))h=(h*33^x.codePointAt(0))>>>0;return'k'+h.toString(36)};
 const werte=x=>({title:x.t,date:x.d,time:x.s||'',end:x.e||'',until:x.x||'',who:arr(x.w),place:x.p||''});
+/* Ändern und Löschen zeigt die App sofort, der Kalender im Netz braucht einige Sekunden. unterwegs hält fest, was noch nicht zurückgelesen ist:
+   {src,u,r,ab,d,war,neu}; neu null heißt gelöscht. Es endet, sobald der Kalender den neuen Stand liefert, spätestens nach einer Minute. */
+let unterwegs=[];
+const trifft=(w,x)=>x.u===w.u&&(w.ab?x.d>=w.d:(x.r||'')===w.r);
+function sicht(c){const l=arr(c.items);if(!unterwegs.length)return l;
+ unterwegs=unterwegs.filter(w=>w.src!==c.id||!w.bis||(Date.now()<w.bis&&l.some(x=>trifft(w,x)&&(!w.neu||JSON.stringify(x)===w.war))));
+ const m=unterwegs.filter(w=>w.src===c.id);return m.length?l.flatMap(x=>{const w=m.find(w=>trifft(w,x));return!w?[x]:w.neu?[{...x,...w.neu}]:[]}):l}
+const sofort=async(e,umfang,d)=>{const x=e.it,w={src:e.src,u:x.u,r:x.r||'',ab:!!x.r&&umfang==='ab',d:x.d,war:JSON.stringify(x),neu:d&&{t:d.title,d:d.date,s:d.time,e:d.end,x:d.until,w:d.who,p:d.place}};
+ const zeigen=!(d&&w.ab),neuMalen=()=>{memo={};FB.draw()};if(zeigen)unterwegs.push(w);neuMalen();const ok=await versuch(()=>schreib(e,w.ab?'ab':'nur',d));
+ if(ok)w.bis=Date.now()+6e4;else unterwegs=unterwegs.filter(y=>y!==w);if(ok&&zeigen)setTimeout(neuMalen,61e3);neuMalen();return ok};
+const inArbeit=e=>unterwegs.some(w=>w.src===e.src&&w.u===e.it.u&&!w.bis)&&(FB.toast('Einen Moment, die letzte Änderung wird noch gespeichert.'),true);
 const suche=id=>{for(const c of FB.col('kalender'))if(c.kind==='ha')for(const it of arr(c.items)){const e={src:c.id,it};if(it.u&&kurzId(e)===id)return darf(e)?e:null}return null};
 const schreib=async(e,umfang,felder)=>{await window.claude.termin({kalender:FB.get('kalender',e.src).quelle,uid:e.it.u,rid:e.it.r||'',umfang,tag:e.it.d,...(felder?{felder}:{})})};
 const versuch=async f=>{try{await f();return true}catch(x){FB.toast(x?.code==='termin'?x.message:'Das hat nicht geklappt. Versuch es noch einmal.');return false}};
@@ -162,10 +173,10 @@ const zurWoche=k=>{off=Math.floor((nr(k)-nr(monday(0)))/7)};
 const FELD=[['title','Was?'],['date','Tag','date'],['time','Beginn, leer für ganzen Tag','time'],['end','Ende','time'],['until','Letzter Tag, wenn mehrtägig','date'],['who','Wer? Mehrere mit Komma, leer für alle','text','ka-names'],['place','Ort'],['repeat','Wiederholen','select',[['','Nein'],['tag','Nach Tagen'],['woche','Nach Wochen'],['monat','Nach Monaten'],['jahr','Nach Jahren']]],['every','Abstand, zum Beispiel 2 für alle zwei Wochen','number',1,52],['stop','Serie endet am','date']];
 const pruef=v=>{const d=clean(v);if(!d){FB.toast('Es fehlt noch, was wann ist.');return null}if(d.time&&d.end&&!d.until&&d.end<=d.time){FB.toast('Das Ende liegt vor dem Beginn.');return null}return d};
 Object.assign(FB.act,{
- kal_bearb:b=>{const e=suche(b.dataset.id);if(!e)return FB.toast('Der Termin steht so nicht mehr im Kalender.');const vor=werte(e.it),serie=!!e.it.r;
+ kal_bearb:b=>{const e=suche(b.dataset.id);if(!e)return FB.toast('Der Termin steht so nicht mehr im Kalender.');if(inArbeit(e))return;const vor=werte(e.it),serie=!!e.it.r;
   FB.formular({title:'Termin ändern',value:{...vor,who:vor.who.join(', '),every:1,umfang:'nur'},fields:[...(serie?[UMFANG]:[]),...FELD.filter(f=>!serie||!['repeat','every','stop'].includes(f[0]))],
-   save:async v=>{const d=pruef(v);if(!d)return false;if(vor.end==='24:00'&&!d.end&&d.time)d.end='24:00';FB.toast('Wird im Kalender geändert …');if(!await versuch(()=>schreib(e,v.umfang==='ab'?'ab':'nur',d)))return false;zurWoche(d.date);FB.draw();FB.toast('Geändert.',serie||d.repeat?null:zurueck(e,vor));return true}})},
- kal_loesch:async b=>{const e=suche(b.dataset.id);if(!e)return FB.toast('Der Termin steht so nicht mehr im Kalender.');if(!FB.sure(b,'Wirklich löschen?'))return;b.disabled=true;if(await versuch(()=>schreib(e,b.dataset.u,null))){FB.close();FB.draw();FB.toast('Gelöscht.')}else b.disabled=false},
+   save:async v=>{const d=pruef(v);if(!d)return false;if(vor.end==='24:00'&&!d.end&&d.time)d.end='24:00';FB.toast('Wird im Kalender geändert …');zurWoche(d.date);sofort(e,v.umfang,d).then(ok=>{if(ok)FB.toast('Geändert.',serie||d.repeat?null:zurueck(e,vor))});return true}})},
+ kal_loesch:async b=>{const e=suche(b.dataset.id);if(!e)return FB.toast('Der Termin steht so nicht mehr im Kalender.');if(inArbeit(e)||!FB.sure(b,'Wirklich löschen?'))return;FB.close();FB.toast('Gelöscht.');sofort(e,b.dataset.u,null)},
  kal_woche:b=>{off+=Number(b.dataset.d);FB.draw()},kal_heute:()=>{off=0;FB.draw()},kal_wer:b=>{who=b.dataset.k;FB.draw()},
  kal_tag:b=>{zurWoche(b.dataset.k);if(location.hash!=='#kalender')location.hash='kalender';FB.draw();setTimeout(()=>$('ka-'+b.dataset.k)?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}),60)},
  kal_form:b=>{const t=b.dataset.id&&FB.get('termine',b.dataset.id);FB.formular({title:t?'Termin ändern':'Neuer Termin',value:t?{...t,who:arr(t.who).join(', '),every:t.every||1}:{date:b.dataset.k||FB.today(),who:who,every:1},fields:FELD,sure:t?.repeat?'Ganze Serie löschen?':'Wirklich löschen?',

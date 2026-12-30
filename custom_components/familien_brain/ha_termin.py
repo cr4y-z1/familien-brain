@@ -18,7 +18,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from .const import LOGGER
+from .const import DOMAIN, LOGGER
 from .hilfen import AufgabeFehler, abstand, arr, ist_tag, ist_uhr, plus, text
 
 if TYPE_CHECKING:
@@ -428,6 +428,15 @@ def _caldav(k: Any, uid: str, rid: str, umfang: str, tag: str, t: dict[str, Any]
         raise
 
 
+@callback
+def _streiche(b: Brain, e: str, uid: str, rid: str, umfang: str, tag: str) -> None:
+    """Gelöschtes gleich aus der Kopie für die App nehmen."""
+    s = b.speicher
+    for c in s.alle("kalender"):
+        if c.get("kind") == "ha" and c.get("quelle") == e:
+            s.aendere("kalender", c["id"], {"items": [x for x in arr(c.get("items")) if x.get("u") != uid or (rid and (x["d"] < tag if umfang == "ab" else x.get("r") != rid))]})
+
+
 async def bearbeiten(b: Brain, e: str, uid: str, rid: str, umfang: str, tag: str, felder: dict[str, Any] | None) -> None:
     """Termin ändern oder ohne Felder löschen, danach den Kalender neu lesen. tag ist ein Tag, an dem der Termin bisher liegt."""
     from .ha_kalender import lies  # noqa: PLC0415
@@ -443,7 +452,8 @@ async def bearbeiten(b: Brain, e: str, uid: str, rid: str, umfang: str, tag: str
                 await _selbst(b, k, uid, rid, umfang, tag, t)
             elif (cal := getattr(getattr(k, "coordinator", None), "calendar", None)) is not None and k.platform.platform_name == "caldav":
                 await b.hass.async_add_executor_job(_caldav, cal, uid, rid, umfang, tag, t)
-                await k.coordinator.async_request_refresh()
+                # Die Anzeige in Home Assistant selbst zieht nach, darauf muss hier niemand warten
+                b.entry.async_create_background_task(b.hass, k.coordinator.async_request_refresh(), f"{DOMAIN}_kalender_frisch")
             else:
                 raise AufgabeFehler("In diesem Kalender lassen sich Termine nur anlegen, nicht ändern.")
         except AufgabeFehler:
@@ -452,4 +462,9 @@ async def bearbeiten(b: Brain, e: str, uid: str, rid: str, umfang: str, tag: str
         except Exception as f:
             LOGGER.exception("Termin in %s bearbeiten", e)
             raise AufgabeFehler("Der Kalender hat die Änderung nicht angenommen. Versuch es später noch einmal.") from f
-        await lies(b, e)
+        if t is None:
+            # Das ganze Jahr neu zu lesen dauert; das holt der nächste Abgleich gesammelt nach
+            _streiche(b, e, uid, rid, umfang, tag)
+            b.aufgaben.kalender_bald()
+        else:
+            await lies(b, e)
