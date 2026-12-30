@@ -1,12 +1,10 @@
 """Einrichtung, Daten, Entitäten, Sicherung."""
 
-from datetime import timedelta
 import io
 import json
 from unittest.mock import patch
 import zipfile
 
-from homeassistant.util import dt as dt_util
 
 from custom_components.familien_brain import daten
 from custom_components.familien_brain.const import DOMAIN
