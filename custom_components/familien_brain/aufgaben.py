@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime
+from datetime import datetime, timedelta
 import random
 import re
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import callback
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.event import async_call_later, async_track_time_change
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_change, async_track_time_interval
 
-from . import angebote, ausfluege, bericht, caldav, post, rezepte, runde
+from . import angebote, ausfluege, bericht, caldav, ha_kalender, post, rezepte, runde
 from .const import DOMAIN, LOGGER, TAGE, TITEL, ZEITEN
 from .hilfen import AufgabeFehler, jetzt
 from .ki import KIFehler
@@ -48,8 +48,9 @@ class Aufgaben:
         self._team = asyncio.Lock()
         self._ab: list[Any] = []
         self._kalender_ab: Any = None
+        self._ha_ab: Any = None
         self._f = {
-            "kalender": self._kalender, "post": lambda: post.abrufen(b), "rezepte": lambda: rezepte.abarbeiten(b), "auftraege": self._auftraege, "angebote": lambda: angebote.pruefen(b),
+            "kalender": self._kalender, "ha_kalender": lambda: ha_kalender.lesen(b), "post": lambda: post.abrufen(b), "rezepte": lambda: rezepte.abarbeiten(b), "auftraege": self._auftraege, "angebote": lambda: angebote.pruefen(b),
             "ausfluege": lambda: ausfluege.suchen(b), "runde": self._runde, "bericht": self._bericht, "aufraeumen": self._aufraeumen,
         }
 
@@ -61,7 +62,7 @@ class Aufgaben:
     def bereit(self, name: str) -> str:
         """Was für eine Aufgabe noch fehlt; leer heißt: kann loslegen."""
         o = self.b.entry.options
-        if name == "kalender" and not o.get("kalender"):
+        if (name == "kalender" and not o.get("kalender") and not o.get("ha_kalender")) or (name == "ha_kalender" and not o.get("ha_kalender")):
             return "Es ist noch kein Kalender verbunden. Das geht in den Einstellungen der Integration."
         if name == "post" and not o.get("post"):
             return "Es ist noch kein Postfach verbunden. Das geht in den Einstellungen der Integration."
@@ -114,7 +115,14 @@ class Aufgaben:
         ir.async_create_issue(self.b.hass, DOMAIN, kennung, is_fixable=False, severity=ir.IssueSeverity.ERROR, translation_key=text, translation_placeholders=platz)
 
     async def _kalender(self) -> dict[str, Any]:
-        return await caldav.abgleichen(self.b.hass, self.b.speicher, self.b.entry.options["kalender"])
+        o, erg = self.b.entry.options, {"neu": 0, "geaendert": 0, "geloescht": 0, "hinweise": [], "nicht_gefunden": []}
+        try:
+            if o.get("kalender"):
+                erg = await caldav.abgleichen(self.b.hass, self.b.speicher, o["kalender"])
+        finally:
+            if o.get("ha_kalender"):
+                erg["nicht_gefunden"] = [*erg["nicht_gefunden"], *(await ha_kalender.lesen(self.b))["nicht_gefunden"]]
+        return erg
 
     async def _aufraeumen(self) -> int:
         await konten(self.b.hass).auffrischen()
@@ -145,6 +153,10 @@ class Aufgaben:
                 self._ab.append(async_track_time_change(self.b.hass, self._zur_zeit(name, tage), hour=h, minute=m, second=random.randint(0, 50)))
         self._ab.append(async_track_time_change(self.b.hass, self._zur_zeit("aufraeumen", None), hour=3, minute=41, second=0))
         self._ab.append(self.b.speicher.beobachte("termine", self._termine_neu))
+        if wahl := self.b.entry.options.get("ha_kalender"):
+            self._ab.append(async_track_state_change_event(self.b.hass, wahl, callback(lambda _: self._ha_neu())))
+            self._ab.append(async_track_time_interval(self.b.hass, self._zur_zeit("ha_kalender", None), timedelta(minutes=30)))
+            self._ha_neu(3)
 
     def _zur_zeit(self, name: str, tage: list[str] | None):
         @callback
@@ -181,8 +193,24 @@ class Aufgaben:
         self._kalender_ab = async_call_later(self.b.hass, 20, los)
 
     @callback
+    def _ha_neu(self, nach: float = 10) -> None:
+        """Ein Kalender in Home Assistant hat sich gemeldet: kurz sammeln, dann lesen."""
+        if self._ha_ab:
+            self._ha_ab()
+
+        @callback
+        def los(_: datetime) -> None:
+            self._ha_ab = None
+            self.starte("ha_kalender")
+
+        self._ha_ab = async_call_later(self.b.hass, nach, los)
+
+    @callback
     def halt(self) -> None:
         """Alles abmelden."""
+        if self._ha_ab:
+            self._ha_ab()
+            self._ha_ab = None
         for f in self._ab:
             f()
         self._ab.clear()

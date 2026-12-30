@@ -56,7 +56,7 @@ async function eintragen(s,mail){
  if(s.art==='einkauf')return id('extras',await FB.addShopping(s.title,{qty:s.menge,from:'Post'}));
  const t=s.art==='kinder'?['kinder','kinderaufgabe_anlegen',{titel:s.title,einmaligAb:datum||FB.today(),sterne:1}]:s.art==='ausflug'?['ausfluege','ausflug_merken',{titel:s.title,ort:s.ort,datum}]:null;
  if(t)try{return(await FB.mod(t[0]).tools.find(x=>x.name===t[1]).run(t[2]))?.ref||false}catch(e){console.warn(t[1],e);return false}
- return id('todos',await FB.new('todos',{title:s.title,who:'',due:datum,day:datum?Number(datum.slice(8)):0,repeat:'',every:1,done:false,mail,at}));
+ return id('todos',await FB.new('todos',{liste:FB.todoListen().neu,title:s.title,who:'',due:datum,day:datum?Number(datum.slice(8)):0,repeat:'',every:1,done:false,mail,at}));
 }
 /* Ein Schritt von Hand */
 async function weiter(id,i){

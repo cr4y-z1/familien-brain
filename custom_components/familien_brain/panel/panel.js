@@ -26,7 +26,8 @@ class FamilienBrainPanel extends HTMLElement {
         try {
           return await panel._hass.connection.sendMessagePromise({ type: "familien_brain/info" });
         } catch (e) {
-          if (!["unknown_command", "nicht_bereit"].includes(e?.code) || n > 40 || !panel.isConnected) throw e;
+          // Öffnet man die Seite aus einer Mitteilung, wacht die App oft erst auf und die Verbindung bricht noch einmal ab (Codes sind dann Zahlen)
+          if ((typeof e?.code === "string" && !["unknown_command", "nicht_bereit"].includes(e.code)) || n > 40 || !panel.isConnected) throw e;
           await new Promise((r) => setTimeout(r, 1500));
         }
       }

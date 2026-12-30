@@ -33,9 +33,11 @@ Danach steht „Familien Brain“ in der Seitenleiste.
 Bei der Einrichtung wählst du die KI. Alles andere steht danach unter **Konfigurieren** bei der Integration:
 
 - **KI-Zugang:** drei Wege, siehe unten. Ohne KI funktionieren alle Listen von Hand.
-- **Apple-Kalender:** Apple-ID und ein [app-spezifisches Passwort](https://support.apple.com/de-de/102654). Du wählst, welche Kalender gelesen werden und in welchen die App schreibt. Fremde Einträge ändert sie nie. Andere CalDAV-Dienste gehen über die Adresse.
+- **Kalender aus Home Assistant:** Kalender, die es dort schon gibt, zum Beispiel aus der CalDAV-Integration. Tilda zeigt sie an und liest sie alle halbe Stunde neu. Geändert werden sie nicht, denn CalDAV-Kalender lassen in Home Assistant nur das Anlegen zu, nicht das Ändern und Löschen.
+- **To-do-Listen aus Home Assistant:** zum Beispiel „Lokale To-do-Liste“. Änderungen gelten auf beiden Seiten. Haben sich beide zugleich geändert, gewinnt Home Assistant. Wer etwas macht und Wiederholungen stehen nur im Familien Brain.
+- **Apple-Kalender direkt verbinden:** nur nötig, wenn Termine aus dem Familien Brain auch in den Apple-Kalender sollen. Du brauchst die Apple-ID und ein [app-spezifisches Passwort](https://support.apple.com/de-de/102654). Du wählst, welche Kalender gelesen werden und in welchen die App schreibt. Fremde Einträge ändert sie nie. Andere CalDAV-Dienste gehen über die Adresse.
 - **Postfach:** IMAP über SSL. Es wird nur gelesen, nichts gelöscht, verschoben oder gesendet.
-- **Morgenbericht und Wetter:** Geräte mit der Home-Assistant-App und eine Wetter-Entität.
+- **Morgenbericht und Wetter:** Geräte mit der Home-Assistant-App und eine Wetter-Entität. Antippen öffnet nur die App, auf Wunsch gleich das Familien Brain.
 - **Läden für die Angebote:** Bei Kaufland gehört die Filialnummer dazu.
 - **Feste Zeiten:** Wann die Mitarbeiter von selbst arbeiten. Leer heißt: nur auf Zuruf.
 - **Daten übernehmen oder sichern:** ZIP-Datei mit allen Einträgen und Fotos.
@@ -44,9 +46,9 @@ Willst du Daten übernehmen, mach das zuerst und verbinde Kalender und Postfach 
 
 ## KI-Zugang
 
-**ChatGPT mit deinem Konto.** Du meldest dich einmal bei OpenAI an, und die Anfragen zählen zu deinem ChatGPT-Tarif. Ein API-Schlüssel ist nicht nötig. Das läuft über [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source), das OpenAI für quelloffene, selbst betriebene Programme anbietet (derzeit als Vorschau).
+**ChatGPT mit deinem Konto.** Du meldest dich einmal bei OpenAI an, und die Anfragen zählen zu deinem ChatGPT-Tarif. Ein API-Schlüssel ist nicht nötig. Ob OpenAI auch kostenlose Konten zulässt, sagt die Dokumentation nicht eindeutig; beim Anmelden siehst du es sofort oder bei der ersten Frage an Karl. Das Kontingent ist dort klein. Das läuft über [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source), das OpenAI für quelloffene, selbst betriebene Programme anbietet (derzeit als Vorschau).
 
-1. Wähle „ChatGPT mit eigenem Konto anmelden“ und öffne den Link im Dialog.
+1. Wähle „ChatGPT: mit eigenem Konto anmelden“ und öffne den Link im Dialog.
 2. Melde dich an und erlaube die Nutzung deines Tarifs.
 3. Der Browser landet auf einer Adresse mit `127.0.0.1` und zeigt einen Fehler. Das ist richtig: OpenAI schickt die Bestätigung immer an das Gerät mit dem Browser, nicht an Home Assistant. Kopiere die ganze Adresse und füge sie in den Dialog ein.
 

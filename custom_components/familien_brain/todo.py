@@ -13,22 +13,14 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import eintraege
 from .const import DOMAIN
 from .entity import BrainEntity
-from .hilfen import heute, monatstag, montag, ms, plus
-from .kalender import WIEDERHOLT, schritt
+from .hilfen import heute, montag, ms, plus
+from .kalender import WIEDERHOLT, naechster
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddConfigEntryEntitiesCallback) -> None:
     """Listen anlegen."""
     b = hass.data[DOMAIN]
     add([Todos(b, "todos"), Einkauf(b, "einkauf")])
-
-
-def _weiter(k: str, art: str, n: int, tag: int) -> str:
-    """Nächster Termin; monatlich und jährlich bleibt der ursprüngliche Tag im Monat maßgeblich."""
-    if art in ("tag", "woche") or not tag:
-        return schritt(k, art, n)
-    d = date.fromisoformat(k)
-    return monatstag(d.year, d.month - 1 + n * (12 if art == "jahr" else 1), tag)
 
 
 KANN = TodoListEntityFeature.CREATE_TODO_ITEM | TodoListEntityFeature.UPDATE_TODO_ITEM | TodoListEntityFeature.DELETE_TODO_ITEM
@@ -51,15 +43,15 @@ class Todos(_Liste):
 
     @callback
     def aktualisiere(self) -> None:
-        """Liste bauen."""
+        """Liste bauen. Was aus einer anderen Liste in Home Assistant stammt, steht nur dort."""
         self._attr_todo_items = [
             TodoItem(uid=x["id"], summary=str(x.get("title") or "") + (f" ({x['who']})" if x.get("who") else ""), status=TodoItemStatus.COMPLETED if x.get("done") else TodoItemStatus.NEEDS_ACTION, due=date.fromisoformat(x["due"]) if x.get("due") else None)
-            for x in sorted(self.b.speicher.alle("todos"), key=lambda x: (bool(x.get("done")), x.get("due") or "9", x.get("at") or 0))
+            for x in sorted((x for x in self.b.speicher.alle("todos") if not x.get("liste")), key=lambda x: (bool(x.get("done")), x.get("due") or "9", x.get("at") or 0))
         ]
 
     async def async_create_todo_item(self, item: TodoItem) -> None:
         """To-do anlegen."""
-        eintraege.todo(self.b.speicher, item.summary or "", item.due.isoformat()[:10] if item.due else "")
+        eintraege.todo(self.b.speicher, item.summary or "", item.due.isoformat()[:10] if item.due else "", liste="")
 
     async def async_update_todo_item(self, item: TodoItem) -> None:
         """Ändern oder abhaken. Wiederkehrendes rückt wie in der App auf den nächsten Termin."""
@@ -76,8 +68,7 @@ class Todos(_Liste):
         fertig = item.status == TodoItemStatus.COMPLETED
         if fertig != bool(x.get("done")):
             if fertig and x.get("repeat") in WIEDERHOLT:
-                b, n = x.get("due") or heute(), int(x.get("every") or 1)
-                d.update(due=next((k for i in range(1, 4000) if (k := _weiter(b, x["repeat"], i * n, int(x.get("day") or 0))) > heute()), heute()), lastDone=heute())
+                d.update(due=naechster(x), lastDone=heute())
             else:
                 d.update(done=fertig, doneAt=ms() if fertig else 0)
         s.aendere("todos", x["id"], d)

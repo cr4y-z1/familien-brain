@@ -25,7 +25,7 @@
       },
       "konto": {
         "title": "Mit ChatGPT anmelden",
-        "description": "1. [Weiter mit ChatGPT]({link}): Melde dich bei OpenAI an und erlaube dem Familien Brain, deinen Tarif zu nutzen.\n2. Danach zeigt der Browser eine Seite, die sich nicht laden lässt. Das ist richtig so.\n3. Kopiere die ganze Adresse dieser Seite (sie beginnt mit 127.0.0.1 oder http) und füge sie unten ein.\n\nAnfragen zählen dann zu deinem ChatGPT-Tarif. Den Verbrauch und ein eigenes Limit für das Familien Brain findest du in ChatGPT unter Einstellungen, Nutzung.",
+        "description": "1. [Weiter mit ChatGPT]({link}): Melde dich bei OpenAI an und erlaube dem Familien Brain, dein Kontingent zu nutzen. Dein Passwort gibst du nur bei OpenAI ein.\n2. Danach zeigt der Browser eine Seite, die sich nicht laden lässt. Das ist richtig so.\n3. Kopiere die ganze Adresse dieser Seite (sie beginnt mit 127.0.0.1 oder http) und füge sie unten ein.\n\nAnfragen zählen dann zu deinem ChatGPT-Tarif. Den Verbrauch und ein eigenes Limit für das Familien Brain findest du in ChatGPT unter Einstellungen, Nutzung.",
         "data": {
           "adresse": "Adresse der letzten Seite",
           "nutzer": "Meine Benutzer in Home Assistant"
@@ -49,7 +49,7 @@
       "cannot_connect": "Der Dienst ist nicht erreichbar.",
       "keine_modelle": "Für diesen Schlüssel ist kein passendes Modell freigeschaltet.",
       "unknown": "Unerwarteter Fehler, Einzelheiten stehen im Protokoll.",
-      "tarif": "Dieses Konto darf seinen Tarif hier nicht nutzen. Prüfe in ChatGPT die Einstellungen zur Nutzung, oder nimm einen API-Schlüssel.",
+      "tarif": "OpenAI lässt die Nutzung mit diesem Konto nicht zu. Bei kostenlosen Konten kann das an OpenAI liegen, dann hilft nur ein bezahlter Tarif oder ein API-Schlüssel. Sieh sonst in ChatGPT unter Einstellungen, Nutzung nach.",
       "adresse_unvollstaendig": "In dieser Adresse fehlt die Bestätigung. Kopiere die ganze Adresse der letzten Seite.",
       "adresse_alt": "Diese Adresse gehört zu einem früheren Versuch. Öffne den Link oben noch einmal.",
       "zustimmung_fehlt": "Die Nutzung deines Tarifs wurde nicht erlaubt. Öffne den Link oben noch einmal und stimme zu.",
@@ -67,8 +67,10 @@
         "title": "Familien Brain",
         "description": "Jede Seite speichert für sich. Lade danach die Seite in der Seitenleiste neu.",
         "menu_options": {
-          "ki": "KI-Zugang",
-          "kalender": "Apple-Kalender",
+          "ki": "KI-Zugang (ChatGPT oder Claude)",
+          "ha_kalender": "Kalender aus Home Assistant",
+          "todo_listen": "To-do-Listen aus Home Assistant",
+          "kalender": "Apple-Kalender direkt verbinden",
           "post": "Postfach",
           "bericht": "Morgenbericht und Wetter",
           "laeden": "Läden für die Angebote",
@@ -141,7 +143,11 @@
         "description": "Friedas Bericht und Ergebnisse von Aufträgen kommen als Mitteilung auf diese Geräte. Dafür muss dort die Home-Assistant-App angemeldet sein.",
         "data": {
           "ziele": "Geräte",
-          "wetter": "Wetter für Bericht und Ausflüge"
+          "wetter": "Wetter für Bericht und Ausflüge",
+          "oeffnen": "Beim Antippen das Familien Brain öffnen"
+        },
+        "data_description": {
+          "oeffnen": "Aus: Antippen öffnet nur die Home-Assistant-App. Der ganze Bericht steht in der Mitteilung."
         }
       },
       "laeden": {
@@ -214,7 +220,7 @@
       },
       "konto": {
         "title": "Mit ChatGPT anmelden",
-        "description": "1. [Weiter mit ChatGPT]({link}): Melde dich bei OpenAI an und erlaube dem Familien Brain, deinen Tarif zu nutzen.\n2. Danach zeigt der Browser eine Seite, die sich nicht laden lässt. Das ist richtig so.\n3. Kopiere die ganze Adresse dieser Seite (sie beginnt mit 127.0.0.1 oder http) und füge sie unten ein.\n\nAnfragen zählen dann zu deinem ChatGPT-Tarif. Den Verbrauch und ein eigenes Limit für das Familien Brain findest du in ChatGPT unter Einstellungen, Nutzung.",
+        "description": "1. [Weiter mit ChatGPT]({link}): Melde dich bei OpenAI an und erlaube dem Familien Brain, dein Kontingent zu nutzen. Dein Passwort gibst du nur bei OpenAI ein.\n2. Danach zeigt der Browser eine Seite, die sich nicht laden lässt. Das ist richtig so.\n3. Kopiere die ganze Adresse dieser Seite (sie beginnt mit 127.0.0.1 oder http) und füge sie unten ein.\n\nAnfragen zählen dann zu deinem ChatGPT-Tarif. Den Verbrauch und ein eigenes Limit für das Familien Brain findest du in ChatGPT unter Einstellungen, Nutzung.",
         "data": {
           "adresse": "Adresse der letzten Seite",
           "nutzer": "Meine Benutzer in Home Assistant"
@@ -229,6 +235,25 @@
         "description": "Jede Person nutzt ihr eigenes Konto. Das erste in der Liste übernimmt auch die Aufgaben im Hintergrund.",
         "data": {
           "aktion": "Was möchtest du tun?"
+        }
+      },
+      "ha_kalender": {
+        "title": "Kalender aus Home Assistant",
+        "description": "Wähle Kalender, die es in Home Assistant schon gibt, zum Beispiel aus der CalDAV-Integration. Tilda zeigt sie an und liest sie alle halbe Stunde neu. Geändert werden sie hier nicht. Ein eigenes Passwort brauchst du dafür nicht.",
+        "data": {
+          "lesen": "Diese Kalender anzeigen"
+        }
+      },
+      "todo_listen": {
+        "title": "To-do-Listen aus Home Assistant",
+        "description": "Wähle Listen, die es in Home Assistant schon gibt, zum Beispiel aus „Lokale To-do-Liste“. Toni zeigt sie an, und Änderungen gelten auf beiden Seiten. Wer etwas macht und Wiederholungen merkt sich nur das Familien Brain.",
+        "data": {
+          "listen": "Diese Listen anzeigen",
+          "neu": "Neue To-dos kommen auf diese Liste"
+        },
+        "data_description": {
+          "listen": "Nimmst du eine Liste heraus, verschwindet sie nur aus dem Familien Brain.",
+          "neu": "Leer lassen, wenn neue To-dos nur im Familien Brain stehen sollen."
         }
       }
     },
@@ -246,13 +271,14 @@
       "name_fehlt": "Gib dem Laden einen Namen.",
       "ein_laden": "Mindestens ein Laden muss bleiben.",
       "datei": "Das ist keine Sicherung vom Familien Brain.",
-      "tarif": "Dieses Konto darf seinen Tarif hier nicht nutzen. Prüfe in ChatGPT die Einstellungen zur Nutzung, oder nimm einen API-Schlüssel.",
+      "tarif": "OpenAI lässt die Nutzung mit diesem Konto nicht zu. Bei kostenlosen Konten kann das an OpenAI liegen, dann hilft nur ein bezahlter Tarif oder ein API-Schlüssel. Sieh sonst in ChatGPT unter Einstellungen, Nutzung nach.",
       "adresse_unvollstaendig": "In dieser Adresse fehlt die Bestätigung. Kopiere die ganze Adresse der letzten Seite.",
       "adresse_alt": "Diese Adresse gehört zu einem früheren Versuch. Öffne den Link oben noch einmal.",
       "zustimmung_fehlt": "Die Nutzung deines Tarifs wurde nicht erlaubt. Öffne den Link oben noch einmal und stimme zu.",
       "anmeldung_abgelehnt": "OpenAI hat die Anmeldung nicht angenommen. Öffne den Link oben noch einmal.",
       "anderes_konto": "Das ist ein anderes ChatGPT-Konto als vorher. Nimm dasselbe, oder melde es als weiteres Konto an.",
-      "nutzer_fehlt": "Wähle mindestens einen Benutzer."
+      "nutzer_fehlt": "Wähle mindestens einen Benutzer.",
+      "liste_fehlt": "Diese Liste ist oben nicht ausgewählt."
     },
     "abort": {
       "nicht_bereit": "Das Familien Brain läuft gerade nicht."
@@ -264,7 +290,7 @@
         "claude": "Claude mit API-Schlüssel",
         "chatgpt": "ChatGPT mit API-Schlüssel",
         "ohne": "Ohne KI",
-        "chatgpt_konto": "ChatGPT mit eigenem Konto anmelden"
+        "chatgpt_konto": "ChatGPT: mit eigenem Konto anmelden (auch kostenlos)"
       }
     },
     "aufwand": {

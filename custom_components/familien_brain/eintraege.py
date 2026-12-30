@@ -44,7 +44,7 @@ def zettel(s: Speicher, name: str, menge: str = "", von: str = "", ort: str = ""
 def todo(s: Speicher, titel: str, faellig: str = "", wer: str = "", **mehr: Any) -> str:
     """To-do anlegen."""
     faellig = faellig if ist_tag(faellig) else ""
-    return "todos/" + s.neu("todos", {"title": text(titel), "who": text(wer, 40), "due": faellig, "day": int(faellig[8:]) if faellig else 0, "repeat": "", "every": 1, "done": False, **mehr, "at": ms()})
+    return "todos/" + s.neu("todos", {"title": text(titel), "who": text(wer, 40), "due": faellig, "day": int(faellig[8:]) if faellig else 0, "repeat": "", "every": 1, "done": False, "liste": s.einstellung("todo_listen").get("neu") or "", **mehr, "at": ms()})
 
 
 def termin(s: Speicher, titel: str, tag: str, zeit: str = "", ende: str = "", ort: str = "", **mehr: Any) -> str:

@@ -8,7 +8,7 @@ import re
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from .hilfen import abstand, arr, ist_tag, jetzt, monatstag, norm, plus
+from .hilfen import abstand, arr, heute, ist_tag, jetzt, monatstag, norm, plus
 from .store import Speicher
 
 WIEDERHOLT = ("tag", "woche", "monat", "jahr")
@@ -20,6 +20,21 @@ def schritt(k: str, art: str, n: int) -> str:
         return plus(k, n * (1 if art == "tag" else 7))
     d = date.fromisoformat(k)
     return monatstag(d.year, d.month - 1 + n * (12 if art == "jahr" else 1), d.day)
+
+
+def _weiter(k: str, art: str, n: int, tag: int) -> str:
+    """Nächster Termin; monatlich und jährlich bleibt der ursprüngliche Tag im Monat maßgeblich."""
+    if art in ("tag", "woche") or not tag:
+        return schritt(k, art, n)
+    d = date.fromisoformat(k)
+    return monatstag(d.year, d.month - 1 + n * (12 if art == "jahr" else 1), tag)
+
+
+def naechster(x: dict[str, Any]) -> str:
+    """Nächster Termin eines erledigten, wiederkehrenden To-dos."""
+    h = heute()
+    b, n = x.get("due") or h, int(x.get("every") or 1)
+    return next((k for i in range(1, 4000) if (k := _weiter(b, x["repeat"], i * n, int(x.get("day") or 0))) > h), h)
 
 
 def tage(s: Speicher, a: str, b: str) -> dict[str, list[dict[str, Any]]]:

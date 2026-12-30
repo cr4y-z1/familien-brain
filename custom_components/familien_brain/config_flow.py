@@ -13,7 +13,7 @@ from homeassistant.components.http import current_request
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import selector as s
+from homeassistant.helpers import entity_registry as er, selector as s
 
 from .aufgaben import lies_zeiten
 from .caldav import START, CalDAV, KalenderFehler
@@ -227,7 +227,7 @@ class Einstellungen(_KISchritte, OptionsFlow):
 
     async def async_step_init(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Übersicht."""
-        return self.async_show_menu(step_id="init", menu_options=["ki", "kalender", "post", "bericht", "laeden", "zeiten", "daten"])
+        return self.async_show_menu(step_id="init", menu_options=["ki", "ha_kalender", "todo_listen", "kalender", "post", "bericht", "laeden", "zeiten", "daten"])
 
     async def async_step_ki(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
         """KI."""
@@ -236,7 +236,34 @@ class Einstellungen(_KISchritte, OptionsFlow):
     async def _ki_fertig(self, ki: dict[str, Any] | None) -> ConfigFlowResult:
         return self._speichern("ki", ki)
 
-    # Kalender
+    # Kalender und Listen aus Home Assistant
+    def _aus_ha(self, art: str, *, nur_neu: bool = False) -> s.EntitySelector:
+        """Auswahl ohne die eigenen Entitäten."""
+        r = er.async_get(self.hass)
+        eigene = [e.entity_id for e in er.async_entries_for_config_entry(r, self.config_entry.entry_id) if e.domain == art]
+        return s.EntitySelector(s.EntitySelectorConfig(domain=art, exclude_entities=eigene, multiple=not nur_neu))
+
+    async def async_step_ha_kalender(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Kalender, die Home Assistant schon kennt."""
+        if x is not None:
+            return self._speichern("ha_kalender", x.get("lesen") or [])
+        return self.async_show_form(step_id="ha_kalender", data_schema=vol.Schema({vol.Optional("lesen", default=self.config_entry.options.get("ha_kalender") or []): self._aus_ha("calendar")}))
+
+    async def async_step_todo_listen(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """To-do-Listen, die Home Assistant schon kennt."""
+        fehler, alt = {}, self.config_entry.options.get("todo_listen") or {}
+        if x is not None:
+            listen, neu = x.get("listen") or [], x.get("neu") or ""
+            if not neu or neu in listen:
+                return self._speichern("todo_listen", {"listen": listen, "neu": neu} if listen else None)
+            fehler["neu"] = "liste_fehlt"
+        v = x if x is not None else alt
+        return self.async_show_form(step_id="todo_listen", errors=fehler, data_schema=vol.Schema({
+            vol.Optional("listen", default=v.get("listen") or []): self._aus_ha("todo"),
+            vol.Optional("neu", description={"suggested_value": v.get("neu") or None}): self._aus_ha("todo", nur_neu=True),
+        }))
+
+    # Kalender direkt bei Apple
     async def async_step_kalender(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Zugang zum Apple-Kalender."""
         fehler, alt = {}, self.config_entry.options.get("kalender") or {}
@@ -306,6 +333,7 @@ class Einstellungen(_KISchritte, OptionsFlow):
         namen += [s.SelectOptionDict(value=z, label=z) for z in alt.get("ziele", []) if not any(o["value"] == z for o in namen)]
         return self.async_show_form(step_id="bericht", data_schema=vol.Schema({
             vol.Optional("ziele", default=alt.get("ziele", [])): _wahl(namen, multiple=True),
+            vol.Required("oeffnen", default=bool(alt.get("oeffnen"))): s.BooleanSelector(),
             vol.Optional("wetter", description={"suggested_value": alt.get("wetter")}): s.EntitySelector(s.EntitySelectorConfig(domain="weather")),
         }))
 
@@ -404,8 +432,11 @@ class Einstellungen(_KISchritte, OptionsFlow):
                 for n in b.speicher.daten:
                     if n in sammlungen or x["leeren"]:
                         b.speicher.ersetze(n, sammlungen.get(n, {}), x["leeren"])
-                k = self.config_entry.options.get("kalender") or {}
-                b.speicher.setze("settings", "kalender", {"schreib": k.get("schreiben") or "", "apple": bool(k)})
+                # Der alte Abgleichstand passt nicht zu den übernommenen To-dos; Listen.abgleichen verknüpft sie neu über den Titel
+                b.speicher.loesche("settings", "todo_sync")
+                b.vorgaben()
+                if b.listen.listen:
+                    b.listen.bald()
                 await b.speicher.sichern()
                 self._neu_laeden = laeden
                 self._zahlen = {"eintraege": str(sum(len(d) for d in sammlungen.values())), "fotos": str(len(bilder))}

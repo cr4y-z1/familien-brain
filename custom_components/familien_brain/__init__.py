@@ -19,9 +19,10 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
-from . import http, websocket
+from . import ha_kalender, http, websocket
 from .aufgaben import Aufgaben
 from .const import CHATGPT_KONTO, DOMAIN, KETTEN, LAEDEN, LOGGER, PANEL, TITEL
+from .ha_listen import Listen
 from .hilfen import AufgabeFehler
 from .ki import KI, KIFehler, ki_fuer
 from .konto import konten
@@ -55,6 +56,7 @@ class Brain:
         self.laeufe: dict[str, dict[str, Any]] = {}
         self._ki_bilder: dict[str, tuple[float, str, bytes]] = {}
         self.aufgaben = Aufgaben(self)
+        self.listen = Listen(self)
 
     def laeden(self) -> list[dict[str, Any]]:
         """Eingerichtete Läden, sonst die üblichen."""
@@ -69,6 +71,17 @@ class Brain:
                 l["kurz"] = l["name"]
         return out
 
+    @callback
+    def vorgaben(self) -> None:
+        """Was die Seite aus den Einstellungen wissen muss, in den Speicher legen."""
+        o = self.entry.options
+        k = o.get("kalender") or {}
+        ziel = {"schreib": k.get("schreiben") or "", "apple": bool(k), "ha": bool(o.get("ha_kalender"))}
+        if self.speicher.einstellung("kalender") != ziel:
+            self.speicher.setze("settings", "kalender", ziel)
+        ha_kalender.putze(self)
+        self.listen.vorgabe()
+
     def ki_von(self, nutzer: str | None) -> KI | None:
         """Die KI für Anfragen eines Benutzers."""
         return self.ki if self.persoenlich is None else self.persoenlich.get(nutzer or "")
@@ -77,7 +90,7 @@ class Brain:
         """Was die Seite über die Einrichtung wissen muss."""
         o, ki = self.entry.options, self.ki_von(nutzer)
         return {
-            "version": self.version, "ki": {"anbieter": ki.name, "modell": ki.modell, "tarif": self.persoenlich is not None} if ki else None, "ki_konto_fehlt": self.ki is not None and ki is None, "laeden": self.laeden(), "post": bool(o.get("post")), "kalender": bool(o.get("kalender")),
+            "version": self.version, "ki": {"anbieter": ki.name, "modell": ki.modell, "tarif": self.persoenlich is not None} if ki else None, "ki_konto_fehlt": self.ki is not None and ki is None, "laeden": self.laeden(), "post": bool(o.get("post")), "kalender": bool(o.get("kalender") or o.get("ha_kalender")),
             "bericht": bool((o.get("bericht") or {}).get("ziele")), "schluessel": self.schluessel,
         }
 
@@ -105,14 +118,15 @@ class Brain:
 
     async def mitteilen(self, titel: str, text: str) -> int:
         """An die ausgewählten Geräte senden; liefert, bei wie vielen es klappte."""
-        n = 0
-        for z in (self.entry.options.get("bericht") or {}).get("ziele") or []:
+        n, o = 0, self.entry.options.get("bericht") or {}
+        # Ohne Ziel öffnet Antippen nur die Home-Assistant-App. Die Seite direkt zu öffnen, ist auf manchen Geräten gescheitert und deshalb freiwillig
+        mehr = {"data": {"url": f"/{PANEL}", "clickAction": f"/{PANEL}"}} if o.get("oeffnen") else {}
+        for z in o.get("ziele") or []:
             try:
                 if z.startswith("notify."):
                     await self.hass.services.async_call("notify", "send_message", {"title": titel, "message": text}, target={"entity_id": z}, blocking=True)
                 else:
-                    ziel = f"/{PANEL}"
-                    await self.hass.services.async_call("notify", z, {"title": titel, "message": text, "data": {"url": ziel, "clickAction": ziel}}, blocking=True)
+                    await self.hass.services.async_call("notify", z, {"title": titel, "message": text, **mehr}, blocking=True)
                 n += 1
             except (HomeAssistantError, vol.Invalid) as e:
                 LOGGER.warning("Mitteilung an %s: %s", z, e)
@@ -152,10 +166,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     b = Brain(hass, entry, version)
     if not b.speicher.geladen:
         await b.speicher.laden()
-    k = entry.options.get("kalender") or {}
-    ziel = {"schreib": k.get("schreiben") or "", "apple": bool(k)}
-    if b.speicher.einstellung("kalender") != ziel:
-        b.speicher.setze("settings", "kalender", ziel)
+    b.vorgaben()
     hass.data[DOMAIN] = b
     entry.async_create_background_task(hass, konten(hass).abgleichen({x["konto"] for x in (entry.options.get("ki") or {}).get("konten") or []}), f"{DOMAIN}_konten")
     if PANEL not in hass.data.get(frontend.DATA_PANELS, {}):
@@ -166,6 +177,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     b.aufgaben.plane()
     entry.async_on_unload(b.aufgaben.halt)
+    b.listen.starte()
+    entry.async_on_unload(b.listen.halt)
     entry.async_on_unload(entry.add_update_listener(_neu_laden))
     return True
 
@@ -180,12 +193,15 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         return False
     b: Brain = hass.data.pop(DOMAIN)
     await b.speicher.sichern()
-    frontend.async_remove_panel(hass, PANEL)
+    # Beim Neuladen nach geänderten Einstellungen bleibt die Seite stehen, sonst liefe ein Aufruf in diesem Moment ins Leere
+    if entry.disabled_by:
+        frontend.async_remove_panel(hass, PANEL)
     return True
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Beim Entfernen auch die Daten löschen; Fotos bleiben im Ordner familien_brain liegen."""
+    frontend.async_remove_panel(hass, PANEL, warn_if_unknown=False)
     alt = hass.data.pop(f"{DOMAIN}_dauerhaft", None)
     await (alt[0] if alt else Speicher(hass)).entfernen()
     await konten(hass).entfernen()

@@ -115,7 +115,7 @@ async def test_einstellungen(hass, brain, dienst, srv, imap):  # noqa: F811
     r = await fl.async_configure(r["flow_id"], {"lesen": ["Arbeit"], "schreiben": "ohne"})
     assert r["data"]["kalender"]["lesen"] == ["Arbeit"] and r["data"]["kalender"]["schreiben"] == ""
     await hass.async_block_till_done()
-    assert hass.data[DOMAIN].speicher.einstellung("kalender") == {"schreib": "", "apple": True}
+    assert hass.data[DOMAIN].speicher.einstellung("kalender") == {"schreib": "", "apple": True, "ha": False}
     r = await seite("post")
     r = await fl.async_configure(r["flow_id"], {"server": imap["server"], "port": imap["port"], "benutzer": "a", "passwort": "falsch"})
     assert r["errors"] == {"base": "invalid_auth"}

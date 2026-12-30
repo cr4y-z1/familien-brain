@@ -1,0 +1,189 @@
+"""Kalender und To-do-Listen, die Home Assistant schon kennt."""
+
+from datetime import timedelta
+
+import pytest
+
+from custom_components.familien_brain.const import DOMAIN
+from custom_components.familien_brain.eintraege import todo
+from custom_components.familien_brain.ha_kalender import eintrag
+from custom_components.familien_brain.hilfen import heute, plus
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed, async_mock_service
+
+L, K = "todo.haus", "calendar.familie"
+
+
+@pytest.fixture
+async def ha(hass, tmp_path):
+    """Eine lokale Liste und ein lokaler Kalender, beide schreiben eigene Dateien."""
+    (tmp_path / ".storage").mkdir()
+    hass.config.config_dir = str(tmp_path)
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    for d, x in (("local_todo", {"todo_list_name": "Haus", "storage_key": "haus"}), ("local_calendar", {"calendar_name": "Familie", "storage_key": "familie", "import": "create_empty"})):
+        e = MockConfigEntry(domain=d, title="x", data=x)
+        e.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(e.entry_id)
+    await hass.async_block_till_done()
+
+
+async def start(hass, **o):
+    e = MockConfigEntry(domain=DOMAIN, title="Familien Brain", options=o)
+    e.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(e.entry_id)
+    await weiter(hass)
+    return hass.data[DOMAIN]
+
+
+async def weiter(hass):
+    """Sammelzeiten ablaufen lassen, bis Ruhe ist."""
+    for i in range(1, 4):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=20 * i))
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def liste(hass):
+    r = await hass.services.async_call("todo", "get_items", {}, target={"entity_id": L}, blocking=True, return_response=True)
+    return {x["summary"]: x for x in r[L]["items"]}
+
+
+async def ruf(hass, dienst, **d):
+    await hass.services.async_call("todo", dienst, d, target={"entity_id": L}, blocking=True)
+
+
+async def test_listen(hass, ha):
+    """Anlegen, ändern, abhaken und löschen von beiden Seiten."""
+    await ruf(hass, "add_item", item="Müll", due_date=plus(heute(), 1), description="gelb")
+    await ruf(hass, "add_item", item="Alt")
+    await ruf(hass, "update_item", item="Alt", status="completed")
+    b = await start(hass, todo_listen={"listen": [L], "neu": L})
+    s = b.speicher
+    assert s.einstellung("todo_listen") == {"listen": [{"id": L, "name": "Haus"}], "neu": L}
+    (m,) = s.alle("todos")
+    assert (m["title"], m["due"], m["notiz"], m["liste"], m["done"]) == ("Müll", plus(heute(), 1), "gelb", L, False)
+
+    # App nach Home Assistant
+    i = todo(s, "Reifen", plus(heute(), 3)).split("/")[1]
+    s.aendere("todos", m["id"], {"title": "Gelbe Tonne", "due": "", "who": "Mia"})
+    await weiter(hass)
+    h = await liste(hass)
+    assert set(h) == {"Gelbe Tonne", "Alt", "Reifen"} and h["Reifen"]["due"] == plus(heute(), 3)
+    assert "due" not in h["Gelbe Tonne"] and h["Gelbe Tonne"]["description"] == "gelb"
+    assert len(s.alle("todos")) == 2
+    s.aendere("todos", i, {"done": True})
+    await weiter(hass)
+    assert (await liste(hass))["Reifen"]["status"] == "completed"
+
+    # Home Assistant zur App; wer bleibt erhalten
+    await ruf(hass, "update_item", item="Gelbe Tonne", rename="Tonne raus", status="completed")
+    await weiter(hass)
+    m = s.hole("todos", m["id"])
+    assert (m["title"], m["done"], m["who"]) == ("Tonne raus", True, "Mia") and m["doneAt"]
+
+    # Löschen in beide Richtungen, danach Rückgängig in der App
+    d = s.hole("todos", i)
+    s.loesche("todos", i)
+    await ruf(hass, "remove_item", item="Tonne raus")
+    await weiter(hass)
+    assert set(await liste(hass)) == {"Alt"} and not s.alle("todos")
+    s.setze("todos", i, d)
+    await weiter(hass)
+    assert (await liste(hass))["Reifen"]["status"] == "completed" and len(s.alle("todos")) == 1
+
+
+async def test_wiederholung_und_abwahl(hass, ha):
+    """Wiederkehrendes rückt weiter; ohne Auswahl bleibt Home Assistant unberührt."""
+    b = await start(hass, todo_listen={"listen": [L], "neu": ""})
+    s = b.speicher
+    i = todo(s, "Blumen", heute(), liste=L, repeat="woche").split("/")[1]
+    nur = todo(s, "Privat").split("/")[1]
+    await weiter(hass)
+    assert set(await liste(hass)) == {"Blumen"}
+    await ruf(hass, "update_item", item="Blumen", status="completed")
+    await weiter(hass)
+    x, h = s.hole("todos", i), (await liste(hass))["Blumen"]
+    assert not x["done"] and x["due"] == h["due"] == plus(heute(), 7) and h["status"] == "needs_action"
+
+    # Auf „nur hier“ gelegt, wieder zurück
+    s.aendere("todos", i, {"liste": ""})
+    await weiter(hass)
+    assert not await liste(hass) and s.hole("todos", i)
+    s.aendere("todos", i, {"liste": L})
+    await weiter(hass)
+    assert set(await liste(hass)) == {"Blumen"}
+
+    hass.config_entries.async_update_entry(b.entry, options={})
+    await weiter(hass)
+    s = hass.data[DOMAIN].speicher
+    assert [x["id"] for x in s.alle("todos")] == [nur] and set(await liste(hass)) == {"Blumen"}
+
+
+async def test_liste_nicht_da(hass, ha):
+    """Ist die Liste gerade nicht geladen, wird nichts gelöscht."""
+    await ruf(hass, "add_item", item="Müll")
+    b = await start(hass, todo_listen={"listen": [L], "neu": L})
+    e = hass.config_entries.async_entries("local_todo")[0]
+    assert await hass.config_entries.async_unload(e.entry_id)
+    b.speicher.aendere("todos", b.speicher.alle("todos")[0]["id"], {"title": "Tonne"})
+    await weiter(hass)
+    assert len(b.speicher.alle("todos")) == 1
+    assert await hass.config_entries.async_setup(e.entry_id)
+    await weiter(hass)
+    assert set(await liste(hass)) == {"Tonne"}
+
+
+async def test_kalender(hass, ha):
+    """Termine kommen an, Serien aufgelöst, abgewählte Kalender verschwinden."""
+    async def neu(**d):
+        await hass.services.async_call("calendar", "create_event", d, target={"entity_id": K}, blocking=True)
+
+    t = plus(heute(), 2)
+    await neu(summary="Zahnarzt", start_date_time=f"{t} 15:00:00", end_date_time=f"{t} 15:30:00", location="Praxis")
+    await neu(summary="Urlaub", start_date=t, end_date=plus(t, 3))
+    b = await start(hass, ha_kalender=[K])
+    s = b.speicher
+    c = s.hole("kalender", "ha_familie")
+    assert (c["name"], c["kind"]) == ("Familie", "ha")
+    assert [(x["t"], x["d"], x["s"], x["e"], x["x"], x["p"]) for x in c["items"]] == [("Urlaub", t, "", "", plus(t, 2), ""), ("Zahnarzt", t, "15:00", "15:30", "", "Praxis")]
+    await neu(summary="Turnen", start_date=t, end_date=plus(t, 1))
+    r = await hass.services.async_call(DOMAIN, "aufgabe_starten", {"aufgabe": "kalender"}, blocking=True, return_response=True)
+    assert r["nicht_gefunden"] == [] and len(s.hole("kalender", "ha_familie")["items"]) == 3
+    hass.config_entries.async_update_entry(b.entry, options={})
+    await weiter(hass)
+    assert not hass.data[DOMAIN].speicher.alle("kalender")
+
+
+async def test_mitternacht(hass):
+    """Ende um Mitternacht zählt zum Vortag."""
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    x = eintrag({"start": "2026-07-01T20:00:00+02:00", "end": "2026-07-02T00:00:00+02:00", "summary": "Fest"})
+    assert x and (x["d"], x["s"], x["e"], x["x"]) == ("2026-07-01", "20:00", "24:00", "")
+
+
+async def test_mitteilung(hass):
+    """Antippen öffnet die Seite nur auf Wunsch."""
+    l = async_mock_service(hass, "notify", "mobile_app_x")
+    b = await start(hass, bericht={"ziele": ["mobile_app_x"]})
+    assert await b.mitteilen("T", "x") == 1 and "data" not in l[0].data
+    hass.config_entries.async_update_entry(b.entry, options={"bericht": {"ziele": ["mobile_app_x"], "oeffnen": True}})
+    await weiter(hass)
+    await hass.data[DOMAIN].mitteilen("T", "x")
+    assert l[1].data["data"]["url"] == "/familien-brain"
+
+
+async def test_einstellungen(hass, ha):
+    """Auswahl über die Oberfläche."""
+    b = await start(hass)
+    o = hass.config_entries.options
+    async def seite(n):
+        f = await o.async_init(b.entry.entry_id)
+        return await o.async_configure(f["flow_id"], {"next_step_id": n})
+
+    f = await seite("todo_listen")
+    f = await o.async_configure(f["flow_id"], {"listen": [L], "neu": "todo.andere"})
+    assert f["errors"] == {"neu": "liste_fehlt"}
+    f = await o.async_configure(f["flow_id"], {"listen": [L], "neu": L})
+    f = await seite("ha_kalender")
+    f = await o.async_configure(f["flow_id"], {"lesen": [K]})
+    assert b.entry.options == {"todo_listen": {"listen": [L], "neu": L}, "ha_kalender": [K]}
+    await weiter(hass)
