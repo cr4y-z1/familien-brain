@@ -176,7 +176,7 @@ async def test_ki_fehler(hass, brain):
     s = brain.speicher
     s.setze("settings", "ausfluege", {"ort": "X"})
     brain.ki = FalscheKI(KIFehler("not_granted"))
-    with pytest.raises(AufgabeFehler, match="Schlüssel"):
+    with pytest.raises(AufgabeFehler, match="Zugang"):
         await brain.aufgaben.starte("ausfluege")
     from homeassistant.helpers import issue_registry as ir
 

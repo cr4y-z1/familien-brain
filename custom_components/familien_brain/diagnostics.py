@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
 
-GEHEIM = {"schluessel", "passwort", "benutzer", "server", "lesen", "schreiben", "ziele", "wetter", "name", "url", "filiale", "id", "ordner"}
+GEHEIM = {"konto", "nutzer", "bezeichnung", "schluessel", "passwort", "benutzer", "server", "lesen", "schreiben", "ziele", "wetter", "name", "url", "filiale", "id", "ordner"}
 
 
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:

@@ -51,7 +51,7 @@ def _mit_brain(f: Callable) -> Callable:
 @_mit_brain
 def ws_info(b: Brain, connection, msg) -> dict[str, Any]:
     """Was eingerichtet ist."""
-    return b.info()
+    return b.info(connection.user.id)
 
 
 @websocket_api.websocket_command({vol.Required("type"): P + "subscribe", vol.Required("sammlung"): SAMMLUNG})
@@ -128,7 +128,8 @@ async def ws_aufgabe(b: Brain, connection, msg) -> Any:
 def ws_ki(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Anfrage an die KI. Text kommt laufend, Werkzeuge führt die Seite aus."""
     b: Brain | None = hass.data.get(DOMAIN)
-    if b is None or b.ki is None:
+    ki = b and b.ki_von(connection.user.id)
+    if b is None or ki is None:
         connection.send_error(msg["id"], "not_granted", "Es ist keine KI eingerichtet")
         return
     wartet: dict[str, asyncio.Future] = {}
@@ -151,7 +152,7 @@ def ws_ki(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: 
 
     async def arbeite() -> None:
         try:
-            a = await b.ki.frage(
+            a = await ki.frage(
                 msg["nachrichten"],
                 bilder=[b.nimm_ki_bild(i) for i in msg["bilder"]],
                 werkzeuge=[Werkzeug(w["name"], w["description"], w["schema"]) for w in msg["werkzeuge"]],

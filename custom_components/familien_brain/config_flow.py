@@ -9,6 +9,7 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.components.file_upload import process_uploaded_file
+from homeassistant.components.http import current_request
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import HomeAssistant, callback
@@ -16,10 +17,12 @@ from homeassistant.helpers import selector as s
 
 from .aufgaben import lies_zeiten
 from .caldav import START, CalDAV, KalenderFehler
-from .const import CHATGPT, CLAUDE, DOMAIN, KETTEN, LOGGER, MODELL_CLAUDE, OHNE, TAGE, TITEL, ZEITEN
+from .const import CHATGPT, CHATGPT_KONTO, CLAUDE, DOMAIN, KETTEN, LOGGER, MODELL_CLAUDE, OHNE, TAGE, TITEL, ZEITEN
 from .daten import DatenFehler, lies
 from .ki import KIFehler, ki_fuer
+from .konto import Anmeldung, KontoFehler, konten
 from .post import PostFehler, pruefe
+from .store import neue_id
 
 GEHEIM = s.TextSelector(s.TextSelectorConfig(type=s.TextSelectorType.PASSWORD, autocomplete="off"))
 TEXT = s.TextSelector()
@@ -29,18 +32,18 @@ def _wahl(optionen: list, key: str | None = None, **kw: Any) -> s.SelectSelector
     return s.SelectSelector(s.SelectSelectorConfig(options=optionen, mode=s.SelectSelectorMode.DROPDOWN, **({"translation_key": key} if key else {}), **kw))
 
 
-ANBIETER = s.SelectSelector(s.SelectSelectorConfig(options=[CLAUDE, CHATGPT, OHNE], translation_key="anbieter", mode=s.SelectSelectorMode.LIST))
+ANBIETER = s.SelectSelector(s.SelectSelectorConfig(options=[CHATGPT_KONTO, CLAUDE, CHATGPT, OHNE], translation_key="anbieter", mode=s.SelectSelectorMode.LIST))
 
 
 async def _modelle(hass: HomeAssistant, ki: dict[str, Any]) -> tuple[list[tuple[str, str]], str]:
     """Modelle holen und dabei den Schlüssel prüfen; dazu ein Fehlerschlüssel."""
-    if not ki.get("schluessel"):
+    if not ki.get("schluessel") and not ki.get("konto"):
         return [], "schluessel_fehlt"
     try:
         k = ki_fuer(hass, ki)
         l = await k.modelle() if k else []
     except KIFehler as e:
-        return [], "invalid_auth" if e.code == "not_granted" else "cannot_connect"
+        return [], {"not_granted": "invalid_auth", "tarif": "tarif"}.get(e.code, "cannot_connect")
     except Exception:  # noqa: BLE001
         LOGGER.exception("KI-Zugang prüfen")
         return [], "unknown"
@@ -58,6 +61,9 @@ class _KISchritte:
     hass: HomeAssistant
     _ki: dict[str, Any]
     _liste: list[tuple[str, str]]
+    _konten: list[dict[str, Any]]
+    _anmeldung: Anmeldung | None = None
+    _kennung: str = ""
 
     def _alt(self) -> dict[str, Any]:
         return {}
@@ -70,6 +76,14 @@ class _KISchritte:
         if x is not None:
             if x["anbieter"] == OHNE:
                 return await self._ki_fertig(None)
+            if x["anbieter"] == CHATGPT_KONTO:
+                self._konten = list(alt.get("konten") or [])
+                if self._konten:
+                    return await self.async_step_konten()
+                if not (f := await self._beginne("")):
+                    return await self.async_step_konto()
+                fehler["base"] = f
+                return self._ki_formular(schritt, x, fehler)
             gleich = alt.get("anbieter") == x["anbieter"]
             self._ki = {"anbieter": x["anbieter"], "schluessel": (x.get("schluessel") or "").strip() or (alt.get("schluessel", "") if gleich else ""), **({k: alt[k] for k in ("modell", "aufwand", "adresse") if k in alt} if gleich else {})}
             if x.get("adresse"):
@@ -78,13 +92,97 @@ class _KISchritte:
             if not f:
                 return await self.async_step_modell()
             fehler["base"] = f
+        return self._ki_formular(schritt, x, fehler)
+
+    def _ki_formular(self, schritt: str, x: dict[str, Any] | None, fehler: dict[str, str]) -> ConfigFlowResult:
+        alt = self._alt()
         return self.async_show_form(  # type: ignore[attr-defined]
             step_id=schritt, errors=fehler,
-            data_schema=vol.Schema({vol.Required("anbieter", default=(x or alt).get("anbieter", CLAUDE if not alt else OHNE)): ANBIETER, vol.Optional("schluessel"): GEHEIM}),
+            data_schema=vol.Schema({vol.Required("anbieter", default=(x or alt).get("anbieter", CHATGPT_KONTO if not alt else OHNE)): ANBIETER, vol.Optional("schluessel"): GEHEIM}),
         )
+
+    # Anmeldung mit dem ChatGPT-Konto
+    async def _beginne(self, kennung: str) -> str:
+        """Anmeldung vorbereiten; liefert einen Fehlerschlüssel oder nichts."""
+        k = konten(self.hass)
+        a = Anmeldung(self.hass, await k.geraet(), await k.hole(kennung) if kennung else {})
+        try:
+            await a.beginne()
+        except KontoFehler as e:
+            LOGGER.warning("ChatGPT-Anmeldung: %s", e)
+            return e.code
+        self._anmeldung, self._kennung = a, kennung
+        return ""
+
+    async def async_step_konten(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Angemeldete Konten verwalten."""
+        fehler = {}
+        if x is not None:
+            was, _, kennung = x["aktion"].partition(":")
+            if was == "weg":
+                self._konten = [k for k in self._konten if k["konto"] != kennung]
+                return await self._ki_fertig({**self._alt(), "konten": self._konten} if self._konten else None)
+            if not (f := await self._beginne(kennung)):
+                return await self.async_step_konto()
+            fehler["base"] = f
+        wahl = [s.SelectOptionDict(value="neu:", label="Weiteres Konto anmelden")]
+        for k in self._konten:
+            wahl += [s.SelectOptionDict(value=f"an:{k['konto']}", label=f"{k['bezeichnung']}: neu anmelden oder ändern"), s.SelectOptionDict(value=f"weg:{k['konto']}", label=f"{k['bezeichnung']}: abmelden und entfernen")]
+        return self.async_show_form(step_id="konten", errors=fehler, data_schema=vol.Schema({vol.Required("aktion"): s.SelectSelector(s.SelectSelectorConfig(options=wahl, mode=s.SelectSelectorMode.LIST))}))  # type: ignore[attr-defined]
+
+    async def async_step_konto(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Bei OpenAI anmelden und die Adresse der letzten Seite einfügen."""
+        a, fehler = self._anmeldung, {}
+        assert a is not None
+        if x is not None:
+            if not x.get("nutzer"):
+                fehler["nutzer"] = "nutzer_fehlt"
+            else:
+                try:
+                    konto = await a.fertig(x["adresse"])
+                except KontoFehler as e:
+                    LOGGER.warning("ChatGPT-Anmeldung: %s", e)
+                    fehler["base"] = e.code
+                    if e.code != "adresse_unvollstaendig":
+                        try:
+                            await a.beginne()
+                        except KontoFehler:
+                            fehler["base"] = "cannot_connect"
+                else:
+                    kennung = self._kennung or neue_id()
+                    vorher = next((k for k in self._konten if k["konto"] == kennung), {})
+                    self._neu = konto
+                    self._ki = {"anbieter": CHATGPT_KONTO, **vorher, "konto": kennung, "bezeichnung": konto["email"] or konto["name"] or "ChatGPT", "nutzer": x["nutzer"], **({"adresse": self._alt()["adresse"]} if self._alt().get("adresse") else {})}
+                    self._liste, f = await _modelle(self.hass, {**self._ki, "token": konto["access_token"]})
+                    if not f:
+                        return await self.async_step_modell()
+                    fehler["base"] = f
+                    if await self._beginne(self._kennung):
+                        fehler["base"] = "cannot_connect"
+                    a = self._anmeldung
+        alt = next((k for k in self._konten if k["konto"] == self._kennung), {})
+        r = current_request.get()
+        ich = r.get("hass_user") if r is not None else None
+        leute = [s.SelectOptionDict(value=u.id, label=u.name or u.id) for u in await self.hass.auth.async_get_users() if u.is_active and not u.system_generated]
+        vor = (x or alt).get("nutzer") or ([ich.id] if ich else [])
+        return self.async_show_form(  # type: ignore[attr-defined]
+            step_id="konto", errors=fehler, description_placeholders={"link": a.link},
+            data_schema=vol.Schema({vol.Required("adresse"): TEXT, vol.Required("nutzer", default=[n for n in vor if any(l["value"] == n for l in leute)]): _wahl(leute, multiple=True)}),
+        )
+
+    async def _konto_fertig(self, x: dict[str, Any]) -> ConfigFlowResult:
+        """Konto speichern. Jeder Benutzer gehört zu höchstens einem Konto."""
+        await konten(self.hass).setze(self._ki["konto"], self._neu)
+        neu = {**{k: self._ki[k] for k in ("konto", "bezeichnung", "nutzer")}, "modell": x["modell"].strip(), "aufwand": x["aufwand"]}
+        liste = [neu if k["konto"] == neu["konto"] else {**k, "nutzer": [n for n in k["nutzer"] if n not in neu["nutzer"]]} for k in self._konten]
+        if neu not in liste:
+            liste.append(neu)
+        return await self._ki_fertig({"anbieter": CHATGPT_KONTO, "konten": liste, **({"adresse": self._ki["adresse"]} if self._ki.get("adresse") else {})})
 
     async def async_step_modell(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Modell und Gründlichkeit."""
+        if x is not None and self._ki["anbieter"] == CHATGPT_KONTO:
+            return await self._konto_fertig(x)
         if x is not None:
             return await self._ki_fertig({**self._ki, "modell": x["modell"].strip(), "aufwand": x["aufwand"]})
         return self.async_show_form(  # type: ignore[attr-defined]

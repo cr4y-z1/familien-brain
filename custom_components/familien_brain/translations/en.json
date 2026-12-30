@@ -3,24 +3,43 @@
     "step": {
       "user": {
         "title": "Familien Brain",
-        "description": "The assistants use an AI to read photos, mail and recipes and to talk to you. Usage is billed to your API credit with the provider; a Claude or ChatGPT subscription does not cover it. Without AI, calendar, lists, meal plan, medicine cabinet and chores work manually.",
+        "description": "The team reads photos, mail and recipes with an AI and chats with you. With ChatGPT you sign in with your account and use your plan. Claude needs an API key, because Anthropic does not allow third-party apps to offer sign-in with a subscription account. Claude Max and Ultra include monthly API credits you can use for this. Without AI, calendar, lists, meal plan, medicine cabinet and kids' chores work by hand.",
         "data": {
           "anbieter": "AI provider",
           "schluessel": "API key"
         },
         "data_description": {
-          "schluessel": "For Claude from the Claude Console (platform.claude.com), for ChatGPT from platform.openai.com. Leave empty to keep the stored key."
+          "schluessel": "Only for Claude (from the Claude Console, platform.claude.com) and for ChatGPT with an API key (platform.openai.com). Leave empty to keep the saved key."
         }
       },
       "modell": {
         "title": "Choose a model",
-        "description": "The key works. More thoroughness takes longer and costs more.",
+        "description": "Access works. Higher effort takes longer and uses more.",
         "data": {
           "modell": "Model",
           "aufwand": "Thoroughness"
         },
         "data_description": {
           "modell": "You can type another model ID. Claude Opus 5.6 requires 30-day data retention at Anthropic."
+        }
+      },
+      "konto": {
+        "title": "Sign in with ChatGPT",
+        "description": "1. [Continue with ChatGPT]({link}): sign in at OpenAI and allow Familien Brain to use your plan.\n2. The browser then shows a page that cannot be loaded. That is expected.\n3. Copy the full address of that page (it starts with 127.0.0.1 or http) and paste it below.\n\nRequests then count towards your ChatGPT plan. In ChatGPT, open Settings, Usage to see usage and to set a limit for Familien Brain.",
+        "data": {
+          "adresse": "Address of the last page",
+          "nutzer": "My Home Assistant users"
+        },
+        "data_description": {
+          "adresse": "The link is valid only briefly and only once. Do not share the address.",
+          "nutzer": "Only pick users that you yourself use. OpenAI does not allow making your account available to others. Other family members sign in with their own account here. The first account also runs the background tasks, such as mail and the daily round."
+        }
+      },
+      "konten": {
+        "title": "ChatGPT accounts",
+        "description": "Each person uses their own account. The first one in the list also runs the background tasks.",
+        "data": {
+          "aktion": "What would you like to do?"
         }
       }
     },
@@ -29,7 +48,14 @@
       "invalid_auth": "The sign-in was rejected. Check the credentials.",
       "cannot_connect": "The service cannot be reached.",
       "keine_modelle": "No suitable model is available for this key.",
-      "unknown": "Unexpected error, see the log for details."
+      "unknown": "Unexpected error, see the log for details.",
+      "tarif": "This account may not use its plan here. Check the usage settings in ChatGPT, or use an API key.",
+      "adresse_unvollstaendig": "The confirmation is missing from this address. Copy the full address of the last page.",
+      "adresse_alt": "This address belongs to an earlier attempt. Open the link above again.",
+      "zustimmung_fehlt": "Use of your plan was not allowed. Open the link above again and agree.",
+      "anmeldung_abgelehnt": "OpenAI did not accept the sign-in. Open the link above again.",
+      "anderes_konto": "This is a different ChatGPT account than before. Use the same one, or add it as another account.",
+      "nutzer_fehlt": "Pick at least one user."
     },
     "abort": {
       "single_instance_allowed": "Familien Brain is already set up."
@@ -52,18 +78,18 @@
       },
       "ki": {
         "title": "AI access",
-        "description": "The assistants use an AI to read photos, mail and recipes and to talk to you. Usage is billed to your API credit with the provider; a Claude or ChatGPT subscription does not cover it. Without AI, calendar, lists, meal plan, medicine cabinet and chores work manually.",
+        "description": "The team reads photos, mail and recipes with an AI and chats with you. With ChatGPT you sign in with your account and use your plan. Claude needs an API key, because Anthropic does not allow third-party apps to offer sign-in with a subscription account. Claude Max and Ultra include monthly API credits you can use for this. Without AI, calendar, lists, meal plan, medicine cabinet and kids' chores work by hand.",
         "data": {
           "anbieter": "AI provider",
           "schluessel": "API key"
         },
         "data_description": {
-          "schluessel": "For Claude from the Claude Console (platform.claude.com), for ChatGPT from platform.openai.com. Leave empty to keep the stored key."
+          "schluessel": "Only for Claude (from the Claude Console, platform.claude.com) and for ChatGPT with an API key (platform.openai.com). Leave empty to keep the saved key."
         }
       },
       "modell": {
         "title": "Choose a model",
-        "description": "The key works. More thoroughness takes longer and costs more.",
+        "description": "Access works. Higher effort takes longer and uses more.",
         "data": {
           "modell": "Model",
           "aufwand": "Thoroughness"
@@ -185,6 +211,25 @@
       "sichern": {
         "title": "Download a backup",
         "description": "[Download backup]({adresse})\n\nThe link is valid for ten minutes. The file contains all family data and photos but no passwords."
+      },
+      "konto": {
+        "title": "Sign in with ChatGPT",
+        "description": "1. [Continue with ChatGPT]({link}): sign in at OpenAI and allow Familien Brain to use your plan.\n2. The browser then shows a page that cannot be loaded. That is expected.\n3. Copy the full address of that page (it starts with 127.0.0.1 or http) and paste it below.\n\nRequests then count towards your ChatGPT plan. In ChatGPT, open Settings, Usage to see usage and to set a limit for Familien Brain.",
+        "data": {
+          "adresse": "Address of the last page",
+          "nutzer": "My Home Assistant users"
+        },
+        "data_description": {
+          "adresse": "The link is valid only briefly and only once. Do not share the address.",
+          "nutzer": "Only pick users that you yourself use. OpenAI does not allow making your account available to others. Other family members sign in with their own account here. The first account also runs the background tasks, such as mail and the daily round."
+        }
+      },
+      "konten": {
+        "title": "ChatGPT accounts",
+        "description": "Each person uses their own account. The first one in the list also runs the background tasks.",
+        "data": {
+          "aktion": "What would you like to do?"
+        }
       }
     },
     "error": {
@@ -200,7 +245,14 @@
       "filiale": "Store numbers look like DE1234.",
       "name_fehlt": "Give the store a name.",
       "ein_laden": "At least one store must remain.",
-      "datei": "This is not a Familien Brain backup."
+      "datei": "This is not a Familien Brain backup.",
+      "tarif": "This account may not use its plan here. Check the usage settings in ChatGPT, or use an API key.",
+      "adresse_unvollstaendig": "The confirmation is missing from this address. Copy the full address of the last page.",
+      "adresse_alt": "This address belongs to an earlier attempt. Open the link above again.",
+      "zustimmung_fehlt": "Use of your plan was not allowed. Open the link above again and agree.",
+      "anmeldung_abgelehnt": "OpenAI did not accept the sign-in. Open the link above again.",
+      "anderes_konto": "This is a different ChatGPT account than before. Use the same one, or add it as another account.",
+      "nutzer_fehlt": "Pick at least one user."
     },
     "abort": {
       "nicht_bereit": "Familien Brain is not running."
@@ -209,9 +261,10 @@
   "selector": {
     "anbieter": {
       "options": {
-        "claude": "Claude (Anthropic)",
-        "chatgpt": "ChatGPT (OpenAI)",
-        "ohne": "Without AI"
+        "claude": "Claude with an API key",
+        "chatgpt": "ChatGPT with an API key",
+        "ohne": "Without AI",
+        "chatgpt_konto": "Sign in with your ChatGPT account"
       }
     },
     "aufwand": {

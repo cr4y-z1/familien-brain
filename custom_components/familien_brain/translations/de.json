@@ -3,24 +3,43 @@
     "step": {
       "user": {
         "title": "Familien Brain",
-        "description": "Die Mitarbeiter lesen Fotos, Post und Rezepte mit einer KI und unterhalten sich mit euch. Abgerechnet wird über euer Guthaben beim Anbieter, ein Abo von Claude oder ChatGPT zählt dafür nicht. Ohne KI funktionieren Kalender, Listen, Essensplan, Apotheke und Kinderaufgaben von Hand.",
+        "description": "Die Mitarbeiter lesen Fotos, Post und Rezepte mit einer KI und unterhalten sich mit euch. Bei ChatGPT meldest du dich mit deinem Konto an und nutzt deinen Tarif. Claude braucht einen API-Schlüssel, weil Anthropic die Anmeldung mit dem Abo-Konto in fremden Programmen nicht erlaubt. In Claude Max und Ultra ist monatliches API-Guthaben enthalten, das du dafür nutzen kannst. Ohne KI funktionieren Kalender, Listen, Essensplan, Apotheke und Kinderaufgaben von Hand.",
         "data": {
           "anbieter": "KI-Anbieter",
           "schluessel": "API-Schlüssel"
         },
         "data_description": {
-          "schluessel": "Bei Claude aus der Claude Console (platform.claude.com), bei ChatGPT von platform.openai.com. Leer lassen, um den gespeicherten Schlüssel zu behalten."
+          "schluessel": "Nur für Claude (aus der Claude Console, platform.claude.com) und für ChatGPT mit API-Schlüssel (platform.openai.com). Leer lassen, um den gespeicherten Schlüssel zu behalten."
         }
       },
       "modell": {
         "title": "Modell wählen",
-        "description": "Der Schlüssel funktioniert. Höhere Gründlichkeit dauert länger und kostet mehr.",
+        "description": "Der Zugang funktioniert. Höhere Gründlichkeit dauert länger und verbraucht mehr.",
         "data": {
           "modell": "Modell",
           "aufwand": "Gründlichkeit"
         },
         "data_description": {
           "modell": "Eine andere Modellkennung kannst du eintippen. Claude Opus 5.6 setzt voraus, dass Anthropic Anfragen 30 Tage aufbewahren darf."
+        }
+      },
+      "konto": {
+        "title": "Mit ChatGPT anmelden",
+        "description": "1. [Weiter mit ChatGPT]({link}): Melde dich bei OpenAI an und erlaube dem Familien Brain, deinen Tarif zu nutzen.\n2. Danach zeigt der Browser eine Seite, die sich nicht laden lässt. Das ist richtig so.\n3. Kopiere die ganze Adresse dieser Seite (sie beginnt mit 127.0.0.1 oder http) und füge sie unten ein.\n\nAnfragen zählen dann zu deinem ChatGPT-Tarif. Den Verbrauch und ein eigenes Limit für das Familien Brain findest du in ChatGPT unter Einstellungen, Nutzung.",
+        "data": {
+          "adresse": "Adresse der letzten Seite",
+          "nutzer": "Meine Benutzer in Home Assistant"
+        },
+        "data_description": {
+          "adresse": "Der Link gilt nur kurz und nur einmal. Gib die Adresse niemandem weiter.",
+          "nutzer": "Wähle nur Benutzer, unter denen du selbst Home Assistant nutzt. OpenAI erlaubt nicht, das eigene Konto anderen zu überlassen. Andere in der Familie melden hier ihr eigenes Konto an. Das zuerst angemeldete Konto übernimmt die Aufgaben im Hintergrund, zum Beispiel Post und Tagesrunde."
+        }
+      },
+      "konten": {
+        "title": "ChatGPT-Konten",
+        "description": "Jede Person nutzt ihr eigenes Konto. Das erste in der Liste übernimmt auch die Aufgaben im Hintergrund.",
+        "data": {
+          "aktion": "Was möchtest du tun?"
         }
       }
     },
@@ -29,7 +48,14 @@
       "invalid_auth": "Die Anmeldung wurde abgelehnt. Prüfe die Zugangsdaten.",
       "cannot_connect": "Der Dienst ist nicht erreichbar.",
       "keine_modelle": "Für diesen Schlüssel ist kein passendes Modell freigeschaltet.",
-      "unknown": "Unerwarteter Fehler, Einzelheiten stehen im Protokoll."
+      "unknown": "Unerwarteter Fehler, Einzelheiten stehen im Protokoll.",
+      "tarif": "Dieses Konto darf seinen Tarif hier nicht nutzen. Prüfe in ChatGPT die Einstellungen zur Nutzung, oder nimm einen API-Schlüssel.",
+      "adresse_unvollstaendig": "In dieser Adresse fehlt die Bestätigung. Kopiere die ganze Adresse der letzten Seite.",
+      "adresse_alt": "Diese Adresse gehört zu einem früheren Versuch. Öffne den Link oben noch einmal.",
+      "zustimmung_fehlt": "Die Nutzung deines Tarifs wurde nicht erlaubt. Öffne den Link oben noch einmal und stimme zu.",
+      "anmeldung_abgelehnt": "OpenAI hat die Anmeldung nicht angenommen. Öffne den Link oben noch einmal.",
+      "anderes_konto": "Das ist ein anderes ChatGPT-Konto als vorher. Nimm dasselbe, oder melde es als weiteres Konto an.",
+      "nutzer_fehlt": "Wähle mindestens einen Benutzer."
     },
     "abort": {
       "single_instance_allowed": "Das Familien Brain ist schon eingerichtet."
@@ -52,18 +78,18 @@
       },
       "ki": {
         "title": "KI-Zugang",
-        "description": "Die Mitarbeiter lesen Fotos, Post und Rezepte mit einer KI und unterhalten sich mit euch. Abgerechnet wird über euer Guthaben beim Anbieter, ein Abo von Claude oder ChatGPT zählt dafür nicht. Ohne KI funktionieren Kalender, Listen, Essensplan, Apotheke und Kinderaufgaben von Hand.",
+        "description": "Die Mitarbeiter lesen Fotos, Post und Rezepte mit einer KI und unterhalten sich mit euch. Bei ChatGPT meldest du dich mit deinem Konto an und nutzt deinen Tarif. Claude braucht einen API-Schlüssel, weil Anthropic die Anmeldung mit dem Abo-Konto in fremden Programmen nicht erlaubt. In Claude Max und Ultra ist monatliches API-Guthaben enthalten, das du dafür nutzen kannst. Ohne KI funktionieren Kalender, Listen, Essensplan, Apotheke und Kinderaufgaben von Hand.",
         "data": {
           "anbieter": "KI-Anbieter",
           "schluessel": "API-Schlüssel"
         },
         "data_description": {
-          "schluessel": "Bei Claude aus der Claude Console (platform.claude.com), bei ChatGPT von platform.openai.com. Leer lassen, um den gespeicherten Schlüssel zu behalten."
+          "schluessel": "Nur für Claude (aus der Claude Console, platform.claude.com) und für ChatGPT mit API-Schlüssel (platform.openai.com). Leer lassen, um den gespeicherten Schlüssel zu behalten."
         }
       },
       "modell": {
         "title": "Modell wählen",
-        "description": "Der Schlüssel funktioniert. Höhere Gründlichkeit dauert länger und kostet mehr.",
+        "description": "Der Zugang funktioniert. Höhere Gründlichkeit dauert länger und verbraucht mehr.",
         "data": {
           "modell": "Modell",
           "aufwand": "Gründlichkeit"
@@ -185,6 +211,25 @@
       "sichern": {
         "title": "Sicherung herunterladen",
         "description": "[Sicherung herunterladen]({adresse})\n\nDer Link gilt zehn Minuten. Die Datei enthält alle Familiendaten und Fotos, aber keine Passwörter."
+      },
+      "konto": {
+        "title": "Mit ChatGPT anmelden",
+        "description": "1. [Weiter mit ChatGPT]({link}): Melde dich bei OpenAI an und erlaube dem Familien Brain, deinen Tarif zu nutzen.\n2. Danach zeigt der Browser eine Seite, die sich nicht laden lässt. Das ist richtig so.\n3. Kopiere die ganze Adresse dieser Seite (sie beginnt mit 127.0.0.1 oder http) und füge sie unten ein.\n\nAnfragen zählen dann zu deinem ChatGPT-Tarif. Den Verbrauch und ein eigenes Limit für das Familien Brain findest du in ChatGPT unter Einstellungen, Nutzung.",
+        "data": {
+          "adresse": "Adresse der letzten Seite",
+          "nutzer": "Meine Benutzer in Home Assistant"
+        },
+        "data_description": {
+          "adresse": "Der Link gilt nur kurz und nur einmal. Gib die Adresse niemandem weiter.",
+          "nutzer": "Wähle nur Benutzer, unter denen du selbst Home Assistant nutzt. OpenAI erlaubt nicht, das eigene Konto anderen zu überlassen. Andere in der Familie melden hier ihr eigenes Konto an. Das zuerst angemeldete Konto übernimmt die Aufgaben im Hintergrund, zum Beispiel Post und Tagesrunde."
+        }
+      },
+      "konten": {
+        "title": "ChatGPT-Konten",
+        "description": "Jede Person nutzt ihr eigenes Konto. Das erste in der Liste übernimmt auch die Aufgaben im Hintergrund.",
+        "data": {
+          "aktion": "Was möchtest du tun?"
+        }
       }
     },
     "error": {
@@ -200,7 +245,14 @@
       "filiale": "Die Filialnummer sieht aus wie DE1234.",
       "name_fehlt": "Gib dem Laden einen Namen.",
       "ein_laden": "Mindestens ein Laden muss bleiben.",
-      "datei": "Das ist keine Sicherung vom Familien Brain."
+      "datei": "Das ist keine Sicherung vom Familien Brain.",
+      "tarif": "Dieses Konto darf seinen Tarif hier nicht nutzen. Prüfe in ChatGPT die Einstellungen zur Nutzung, oder nimm einen API-Schlüssel.",
+      "adresse_unvollstaendig": "In dieser Adresse fehlt die Bestätigung. Kopiere die ganze Adresse der letzten Seite.",
+      "adresse_alt": "Diese Adresse gehört zu einem früheren Versuch. Öffne den Link oben noch einmal.",
+      "zustimmung_fehlt": "Die Nutzung deines Tarifs wurde nicht erlaubt. Öffne den Link oben noch einmal und stimme zu.",
+      "anmeldung_abgelehnt": "OpenAI hat die Anmeldung nicht angenommen. Öffne den Link oben noch einmal.",
+      "anderes_konto": "Das ist ein anderes ChatGPT-Konto als vorher. Nimm dasselbe, oder melde es als weiteres Konto an.",
+      "nutzer_fehlt": "Wähle mindestens einen Benutzer."
     },
     "abort": {
       "nicht_bereit": "Das Familien Brain läuft gerade nicht."
@@ -209,9 +261,10 @@
   "selector": {
     "anbieter": {
       "options": {
-        "claude": "Claude (Anthropic)",
-        "chatgpt": "ChatGPT (OpenAI)",
-        "ohne": "Ohne KI"
+        "claude": "Claude mit API-Schlüssel",
+        "chatgpt": "ChatGPT mit API-Schlüssel",
+        "ohne": "Ohne KI",
+        "chatgpt_konto": "ChatGPT mit eigenem Konto anmelden"
       }
     },
     "aufwand": {

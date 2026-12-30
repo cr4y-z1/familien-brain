@@ -21,15 +21,16 @@ from homeassistant.loader import async_get_integration
 
 from . import http, websocket
 from .aufgaben import Aufgaben
-from .const import DOMAIN, KETTEN, LAEDEN, LOGGER, PANEL, TITEL
+from .const import CHATGPT_KONTO, DOMAIN, KETTEN, LAEDEN, LOGGER, PANEL, TITEL
 from .hilfen import AufgabeFehler
-from .ki import KIFehler, ki_fuer
+from .ki import KI, KIFehler, ki_fuer
+from .konto import konten
 from .store import Speicher, neue_id
 
 PLATFORMS = [Platform.BUTTON, Platform.CALENDAR, Platform.SENSOR, Platform.TODO]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 KI_SAETZE = {
-    "not_granted": "Der KI-Zugang wurde abgelehnt. Prüfe den Schlüssel in den Einstellungen der Integration.",
+    "not_granted": "Der KI-Zugang wurde abgelehnt. Prüfe den Zugang in den Einstellungen der Integration.",
     "rate_limited": "Die KI hat gerade ein Limit erreicht oder das Guthaben ist aufgebraucht. Versuch es später noch einmal.",
     "refusal": "Die KI wollte darauf nicht antworten.",
     "invalid_json": "Die Antwort der KI war nicht lesbar. Versuch es noch einmal.",
@@ -47,7 +48,10 @@ class Brain:
         self.version = version
         # Beides überlebt das Neuladen nach geänderten Einstellungen, damit offene Seiten verbunden bleiben
         self.speicher, self.schluessel = hass.data.setdefault(f"{DOMAIN}_dauerhaft", (Speicher(hass), secrets.token_urlsafe(24)))
-        self.ki = ki_fuer(hass, entry.options.get("ki"))
+        o = entry.options.get("ki") or {}
+        # Bei der Anmeldung mit dem ChatGPT-Konto gilt jedes Konto nur für die Benutzer der Person, der es gehört. Das erste übernimmt die Aufgaben im Hintergrund
+        self.persoenlich = {n: k for x in reversed(o.get("konten") or []) for k in [ki_fuer(hass, {**x, "anbieter": CHATGPT_KONTO, "adresse": o.get("adresse")})] for n in x["nutzer"]} if o.get("anbieter") == CHATGPT_KONTO else None
+        self.ki = ki_fuer(hass, {**o, **(o["konten"][0] if o.get("konten") else {})})
         self.laeufe: dict[str, dict[str, Any]] = {}
         self._ki_bilder: dict[str, tuple[float, str, bytes]] = {}
         self.aufgaben = Aufgaben(self)
@@ -65,11 +69,15 @@ class Brain:
                 l["kurz"] = l["name"]
         return out
 
-    def info(self) -> dict[str, Any]:
+    def ki_von(self, nutzer: str | None) -> KI | None:
+        """Die KI für Anfragen eines Benutzers."""
+        return self.ki if self.persoenlich is None else self.persoenlich.get(nutzer or "")
+
+    def info(self, nutzer: str | None = None) -> dict[str, Any]:
         """Was die Seite über die Einrichtung wissen muss."""
-        o = self.entry.options
+        o, ki = self.entry.options, self.ki_von(nutzer)
         return {
-            "version": self.version, "ki": {"anbieter": self.ki.name, "modell": self.ki.modell} if self.ki else None, "laeden": self.laeden(), "post": bool(o.get("post")), "kalender": bool(o.get("kalender")),
+            "version": self.version, "ki": {"anbieter": ki.name, "modell": ki.modell, "tarif": self.persoenlich is not None} if ki else None, "ki_konto_fehlt": self.ki is not None and ki is None, "laeden": self.laeden(), "post": bool(o.get("post")), "kalender": bool(o.get("kalender")),
             "bericht": bool((o.get("bericht") or {}).get("ziele")), "schluessel": self.schluessel,
         }
 
@@ -149,6 +157,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if b.speicher.einstellung("kalender") != ziel:
         b.speicher.setze("settings", "kalender", ziel)
     hass.data[DOMAIN] = b
+    entry.async_create_background_task(hass, konten(hass).abgleichen({x["konto"] for x in (entry.options.get("ki") or {}).get("konten") or []}), f"{DOMAIN}_konten")
     if PANEL not in hass.data.get(frontend.DATA_PANELS, {}):
         await panel_custom.async_register_panel(
             hass, frontend_url_path=PANEL, webcomponent_name="familien-brain-panel", sidebar_title=TITEL, sidebar_icon="mdi:home-heart", module_url=f"/{DOMAIN}_panel/{version}/panel.js",
@@ -179,3 +188,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Beim Entfernen auch die Daten löschen; Fotos bleiben im Ordner familien_brain liegen."""
     alt = hass.data.pop(f"{DOMAIN}_dauerhaft", None)
     await (alt[0] if alt else Speicher(hass)).entfernen()
+    await konten(hass).entfernen()

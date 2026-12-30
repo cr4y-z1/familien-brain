@@ -16,6 +16,7 @@ from . import angebote, ausfluege, bericht, caldav, post, rezepte, runde
 from .const import DOMAIN, LOGGER, TAGE, TITEL, ZEITEN
 from .hilfen import AufgabeFehler, jetzt
 from .ki import KIFehler
+from .konto import konten
 from .netz import NetzFehler
 
 if TYPE_CHECKING:
@@ -49,7 +50,7 @@ class Aufgaben:
         self._kalender_ab: Any = None
         self._f = {
             "kalender": self._kalender, "post": lambda: post.abrufen(b), "rezepte": lambda: rezepte.abarbeiten(b), "auftraege": self._auftraege, "angebote": lambda: angebote.pruefen(b),
-            "ausfluege": lambda: ausfluege.suchen(b), "runde": self._runde, "bericht": self._bericht, "aufraeumen": b.speicher.aufraeumen,
+            "ausfluege": lambda: ausfluege.suchen(b), "runde": self._runde, "bericht": self._bericht, "aufraeumen": self._aufraeumen,
         }
 
     @property
@@ -114,6 +115,10 @@ class Aufgaben:
 
     async def _kalender(self) -> dict[str, Any]:
         return await caldav.abgleichen(self.b.hass, self.b.speicher, self.b.entry.options["kalender"])
+
+    async def _aufraeumen(self) -> int:
+        await konten(self.b.hass).auffrischen()
+        return await self.b.speicher.aufraeumen()
 
     async def _auftraege(self) -> dict[str, Any]:
         async with self._team:
