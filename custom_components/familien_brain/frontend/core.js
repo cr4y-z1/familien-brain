@@ -161,7 +161,7 @@ async function nachsehen(frage){
 function reply(){$('reply').hidden=!said&&!receipts.length;FB.html('reply',`<p class="say">${esc(said)}</p>${receipts.length?`<ul>${receipts.map((r,i)=>`<li><span>${esc(r.text)}</span>${r.undo&&!busy?`<button data-act="revert" data-i="${i}">Rückgängig</button>`:''}</li>`).join('')}</ul>`:''}${quellen.length&&!busy?`<p class="quellen">Nachgesehen bei ${quellen.slice(0,4).map(q=>`<a href="${esc(q.url)}" target="_blank" rel="noopener">${esc(q.name)}</a>`).join(', ')}</p>`:''}${busy?'<button class="gap" data-act="stop">Stopp</button>':''}`)}
 async function ask(){
  if(busy)return;const v=$('msg').value.trim()||(photos.length?'Schau dir das Foto an und erledige, was sich daraus ergibt.':'');if(!v)return $('msg').focus();
- receipts=[];quellen=[];if(!FB.sample){said=FB.person(mods[0])+(window.claude?.info?.ki_konto_fehlt?' antwortet dir, sobald dein eigenes ChatGPT-Konto in den Einstellungen der Integration verbunden ist.':' antwortet, sobald in den Einstellungen der Integration eine KI eingerichtet ist.');return reply()}
+ receipts=[];quellen=[];if(!FB.sample){said=FB.person(mods[0])+' antwortet, sobald in den Einstellungen der Integration eine KI eingerichtet ist.';return reply()}
  const geschrieben=$('msg').value;$('msg').value='';busy=true;ctl=new AbortController();said='Ich kümmere mich darum.';reply();$('send').disabled=true;turns.push({role:'user',content:v});
  const S=n=>({type:'string',description:n});
  const base=[{name:'weitergeben',description:'Übergibt einem Mitarbeiter einen Auftrag, den kein anderes Werkzeug erledigt, und ruft ihn sofort in den Dienst. Das Ergebnis kommt nach einigen Minuten.',props:{an:{type:'string',enum:mods.map(m=>m.id)},auftrag:S('Auftrag in einem Satz')},need:['an','auftrag'],run:async i=>{const to=FB.mod(i.an)?.id||'chief',r=await FB.auftrag(to,String(i.auftrag).slice(0,500)),wer=FB.person(FB.mod(to));return r&&{text:(r.da?wer+' ist dran: ':'Notiert für '+wer+': ')+i.auftrag,info:r.da?wer+' ist gerufen und arbeitet daran. Das Ergebnis kommt nach einigen Minuten.':'Das Rufen hat nicht geklappt. Sag der Familie, sie soll auf der Startseite auf „Jetzt rufen“ tippen, sonst wird es bei der nächsten Tagesrunde erledigt.',undo:()=>FB.del('requests/'+r.id)}}}];
@@ -188,7 +188,6 @@ FB.start=()=>{
   subs.forEach(n=>FB.db.collection(n).limit(1000).onSnapshot(s=>{data[n]=s.docs.map(d=>({...d.data(),id:d.id}));if(n==='settings')FB.settings=data[n].find(x=>x.id==='household')||{};
    if(!s.metadata.fromCache)ready.add(n);if(FB.loaded()){clearTimeout(timer);failed=false;if(!once){once=true;mods.forEach(m=>m.first?.())}}FB.draw()},()=>{failed=true;FB.draw()}));
  })();
- $('tarif').hidden=!window.claude?.info?.ki?.tarif;
  (async()=>{FB.sample=await window.claude?.use?.('sample')??null;FB.limits=FB.sample&&await FB.sample.limits().catch(()=>null);const p=!!FB.limits?.images;document.querySelectorAll('[data-photo]').forEach(e=>e.hidden=!p)})();
  let d=FB.today();setInterval(()=>{if(FB.today()!==d){d=FB.today();FB.draw()}},60000);
 };

@@ -51,7 +51,7 @@ def _mit_brain(f: Callable) -> Callable:
 @_mit_brain
 def ws_info(b: Brain, connection, msg) -> dict[str, Any]:
     """Was eingerichtet ist."""
-    return b.info(connection.user.id)
+    return b.info()
 
 
 @websocket_api.websocket_command({vol.Required("type"): P + "subscribe", vol.Required("sammlung"): SAMMLUNG})
@@ -114,6 +114,23 @@ async def ws_aufgabe(b: Brain, connection, msg) -> Any:
         raise KIFehler(e.code, str(e)) from e
 
 
+@websocket_api.websocket_command({
+    vol.Required("type"): P + "termin", vol.Required("kalender"): str, vol.Required("uid"): str, vol.Optional("rid", default=""): str, vol.Optional("umfang", default="nur"): vol.In(["nur", "ab"]),
+    vol.Required("tag"): str, vol.Optional("felder"): dict,
+})
+@websocket_api.async_response
+@_mit_brain
+async def ws_termin(b: Brain, connection, msg) -> None:
+    """Bestehenden Termin ändern, ohne felder löschen."""
+    from .ha_termin import bearbeiten  # noqa: PLC0415
+    from .hilfen import AufgabeFehler  # noqa: PLC0415
+
+    try:
+        await bearbeiten(b, msg["kalender"], msg["uid"], msg["rid"], msg["umfang"], msg["tag"], msg.get("felder"))
+    except AufgabeFehler as e:
+        raise KIFehler("termin", str(e)) from e
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): P + "ki",
@@ -128,7 +145,7 @@ async def ws_aufgabe(b: Brain, connection, msg) -> Any:
 def ws_ki(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Anfrage an die KI. Text kommt laufend, Werkzeuge führt die Seite aus."""
     b: Brain | None = hass.data.get(DOMAIN)
-    ki = b and b.ki_von(connection.user.id)
+    ki = b and b.ki
     if b is None or ki is None:
         connection.send_error(msg["id"], "not_granted", "Es ist keine KI eingerichtet")
         return
@@ -190,5 +207,5 @@ def ws_ki_werkzeug(b: Brain, connection, msg) -> None:
 @callback
 def einrichten(hass: HomeAssistant) -> None:
     """Befehle anmelden."""
-    for f in (ws_info, ws_subscribe, ws_set, ws_update, ws_delete, ws_add, ws_aufgabe, ws_ki, ws_ki_werkzeug):
+    for f in (ws_info, ws_subscribe, ws_set, ws_update, ws_delete, ws_add, ws_aufgabe, ws_termin, ws_ki, ws_ki_werkzeug):
         websocket_api.async_register_command(hass, f)

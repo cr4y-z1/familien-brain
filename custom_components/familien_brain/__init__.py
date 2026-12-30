@@ -18,17 +18,17 @@ from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, cal
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.start import async_at_started
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
 from . import ha_kalender, http, websocket
 from .aufgaben import Aufgaben
-from .const import CHATGPT_KONTO, DOMAIN, KETTEN, LAEDEN, LOGGER, PANEL, TITEL
+from .const import DOMAIN, KETTEN, LAEDEN, LOGGER, PANEL, TITEL
 from .ha_listen import Listen
 from .ha_wahl import auswahl, beschreibe, ziel
 from .hilfen import AufgabeFehler
-from .ki import KI, KIFehler, ki_fuer
-from .konto import konten
+from .ki import KIFehler, ki_fuer
 from .store import Speicher, neue_id
 
 PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.TODO]
@@ -52,10 +52,7 @@ class Brain:
         self.version = version
         # Beides überlebt das Neuladen nach geänderten Einstellungen, damit offene Seiten verbunden bleiben
         self.speicher, self.schluessel = hass.data.setdefault(f"{DOMAIN}_dauerhaft", (Speicher(hass), secrets.token_urlsafe(24)))
-        o = entry.options.get("ki") or {}
-        # Bei der Anmeldung mit dem ChatGPT-Konto gilt jedes Konto nur für die Benutzer der Person, der es gehört. Das erste übernimmt die Aufgaben im Hintergrund
-        self.persoenlich = {n: k for x in reversed(o.get("konten") or []) for k in [ki_fuer(hass, {**x, "anbieter": CHATGPT_KONTO, "adresse": o.get("adresse")})] for n in x["nutzer"]} if o.get("anbieter") == CHATGPT_KONTO else None
-        self.ki = ki_fuer(hass, {**o, **(o["konten"][0] if o.get("konten") else {})})
+        self.ki = ki_fuer(hass, entry.options.get("ki"))
         self.laeufe: dict[str, dict[str, Any]] = {}
         self._ki_bilder: dict[str, tuple[float, str, bytes]] = {}
         self.aufgaben = Aufgaben(self)
@@ -94,15 +91,11 @@ class Brain:
         ha_kalender.putze(self)
         self.listen.vorgabe()
 
-    def ki_von(self, nutzer: str | None) -> KI | None:
-        """Die KI für Anfragen eines Benutzers."""
-        return self.ki if self.persoenlich is None else self.persoenlich.get(nutzer or "")
-
-    def info(self, nutzer: str | None = None) -> dict[str, Any]:
+    def info(self) -> dict[str, Any]:
         """Was die Seite über die Einrichtung wissen muss."""
-        o, ki = self.entry.options, self.ki_von(nutzer)
+        o, ki = self.entry.options, self.ki
         return {
-            "version": self.version, "ki": {"anbieter": ki.name, "modell": ki.modell, "tarif": self.persoenlich is not None} if ki else None, "ki_konto_fehlt": self.ki is not None and ki is None, "laeden": self.laeden(), "post": bool(o.get("post")), "kalender": bool(o.get("kalender") or self.kalender),
+            "version": self.version, "ki": {"anbieter": ki.name, "modell": ki.modell} if ki else None, "laeden": self.laeden(), "post": bool(o.get("post")), "kalender": bool(o.get("kalender") or self.kalender),
             "bericht": bool((o.get("bericht") or {}).get("ziele")), "schluessel": self.schluessel,
         }
 
@@ -180,12 +173,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     for art, alt in (("calendar", "familie"), ("todo", "todos")):
         if e := r.async_get_entity_id(art, DOMAIN, f"{DOMAIN}_{alt}"):
             r.async_remove(e)
+    # Die Anmeldung mit dem ChatGPT-Konto gab es bis 1.3.0
+    await Store(hass, 1, f"{DOMAIN}.chatgpt").async_remove()
+    if (entry.options.get("ki") or {}).get("anbieter") == "chatgpt_konto":
+        hass.config_entries.async_update_entry(entry, options={k: v for k, v in entry.options.items() if k != "ki"})
     b = Brain(hass, entry, version)
     if not b.speicher.geladen:
         await b.speicher.laden()
     b.vorgaben()
     hass.data[DOMAIN] = b
-    entry.async_create_background_task(hass, konten(hass).abgleichen({x["konto"] for x in (entry.options.get("ki") or {}).get("konten") or []}), f"{DOMAIN}_konten")
     if PANEL not in hass.data.get(frontend.DATA_PANELS, {}):
         await panel_custom.async_register_panel(
             hass, frontend_url_path=PANEL, webcomponent_name="familien-brain-panel", sidebar_title=TITEL, sidebar_icon="mdi:home-heart", module_url=f"/{DOMAIN}_panel/{version}/panel.js",
@@ -230,4 +226,3 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     frontend.async_remove_panel(hass, PANEL, warn_if_unknown=False)
     alt = hass.data.pop(f"{DOMAIN}_dauerhaft", None)
     await (alt[0] if alt else Speicher(hass)).entfernen()
-    await konten(hass).entfernen()

@@ -2,9 +2,9 @@
 {
 const{$,esc,iso,add,day,fmt,int}=FB,REP={tag:['täglich','Tage'],woche:['wöchentlich','Wochen'],monat:['monatlich','Monate'],jahr:['jährlich','Jahre']};
 const WD=['sonntag','montag','dienstag','mittwoch','donnerstag','freitag','samstag'],MO=['januar','februar','märz','april','mai','juni','juli','august','september','oktober','november','dezember'],NUM={ein:1,eine:1,einem:1,einer:1,zwei:2,drei:3,vier:4,fünf:5,sechs:6,acht:8,zehn:10};
-let who='',mine='',liste='',ziel='';
+let who='',mine='',liste='';
 /* Listen aus Home Assistant, von der Integration in settings/todo_listen beschrieben: {listen:[{id,name,neu}],neu}. todos.liste nennt die Liste, leer heißt: wartet noch auf eine. Eine eigene Liste gibt es nicht. */
-const listen=FB.todoListen=()=>{const x=FB.get('settings','todo_listen')||{};return{listen:FB.arr(x.listen),neu:String(x.neu||'')}},lName=id=>listen().listen.find(l=>l.id===id)?.name||'',wohin=()=>{const L=listen();return ziel&&nimmt().some(l=>l.id===ziel)?ziel:L.neu},nimmt=()=>listen().listen.filter(l=>l.neu!==false),warten=()=>openT().filter(t=>!t.liste);
+const listen=FB.todoListen=()=>{const x=FB.get('settings','todo_listen')||{};return{listen:FB.arr(x.listen),neu:String(x.neu||'')}},lName=id=>listen().listen.find(l=>l.id===id)?.name||'',warten=()=>openT().filter(t=>!t.liste);
 const isDate=v=>/^\d{4}-\d\d-\d\d$/.test(v||'')&&iso(day(v))===v;
 const people=()=>[...new Set(FB.col('todos').map(t=>t.who).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
 const repText=t=>!REP[t.repeat]?'':(t.every||1)>1?'alle '+t.every+' '+REP[t.repeat][1]:REP[t.repeat][0];
@@ -42,14 +42,12 @@ function draw(){
  FB.html('td-done',d.length?`<details><summary>${d.length} erledigt</summary><ul>${d.slice(0,30).map(row).join('')}</ul><button class="gap" data-act="todos_leeren">Erledigte löschen</button></details>`:'');
  FB.html('td-who',ppl.length?`<h2>Wer macht was</h2><div class="td-who">${['',...ppl].map(n=>{const c=openT().filter(x=>!n||x.who===n).length;return`<button data-act="todos_wer" data-k="${esc(n)}" aria-pressed="${n===who}"><i>${esc(n?n[0].toUpperCase():'∑')}</i><span>${esc(n||'Alle')}</span><span>${c}</span></button>`}).join('')}</div>`:'');
  FB.html('td-listen',L.length?`<h2 class="${ppl.length?'gap2':''}">Listen</h2><div class="td-who">${[['','Alle Listen'],...L.map(l=>[l.id,l.name]),...(warten().length?[['-','Ohne Liste']]:[])].map(([k,n])=>`<button data-act="todos_liste" data-k="${esc(k)}" aria-pressed="${k===liste}"><i>${esc(k?n[0].toUpperCase():'∑')}</i><span>${esc(n)}</span><span>${openT().filter(x=>!k||(k==='-'?!x.liste:x.liste===k)).length}</span></button>`).join('')}</div>`:'');
- const w=wohin(),Z=nimmt(),W=listen().neu?[]:warten(),opt=v=>[...(v?[]:[['','Bitte wählen']]),...Z.map(l=>[l.id,l.name])].map(([k,n])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(n)}</option>`).join('');
- FB.html('td-ziel',Z.length>1?`<label for="td-zl">Kommt auf die Liste</label><select id="td-zl" data-act="todos_ziel">${opt(w)}</select>`:Z.length?'':'<p class="soft">In Home Assistant ist noch keine To-do-Liste ausgewählt. Lege dort unter „Geräte & Dienste“ eine „Lokale To-do-Liste“ an, dann erscheint sie hier.</p>');
- FB.html('td-warten',W.length&&Z.length?`<div class="gap2"><h2>${W.length===1?'1 To-do wartet':W.length+' To-dos warten'} auf eine Liste</h2><p class="soft gap">Lege für Neues am besten eine feste Liste in den Einstellungen der Integration fest.</p><div class="gap"><label for="td-wz">Auf diese Liste setzen</label><select id="td-wz">${opt('')}</select></div><button class="go gap" data-act="todos_zuordnen">Übernehmen</button></div>`:'');
+ const W=listen().neu?[]:warten();
+ FB.html('td-warten',W.length||!L.length?`<div class="gap2">${W.length?`<h2>${W.length===1?'1 To-do wartet':W.length+' To-dos warten'} auf eine Liste</h2>`:''}<p class="soft gap">${L.length?'Wähle in Home Assistant beim Familien Brain unter „Konfigurieren“, „To-do-Listen aus Home Assistant“, auf welche Liste neue To-dos kommen.':'In Home Assistant ist noch keine To-do-Liste ausgewählt. Lege dort unter „Geräte & Dienste“ eine „Lokale To-do-Liste“ an, dann erscheint sie hier.'}</p></div>`:'');
  seen();
 }
 Object.assign(FB.act,{
- todos_zuordnen:async b=>{const z=$('td-wz')?.value;if(!z)return FB.toast('Wähle zuerst eine Liste.');b.disabled=true;for(const t of warten())if(!await FB.patch('todos/'+t.id,{liste:z}))break;FB.draw()},
- todos_liste:b=>{liste=b.dataset.k;ziel=liste==='-'?'':liste;FB.draw()},
+ todos_liste:b=>{liste=b.dataset.k;FB.draw()},
  todos_wer:b=>{who=b.dataset.k;FB.draw()},
  todos_schieben:async b=>{const t=FB.get('todos',b.dataset.id),k=iso(add(new Date(),1)),u=t&&await FB.swap('todos/'+t.id,{...t,due:k});if(u)FB.toast('Auf morgen verschoben.',u)},
  todos_leeren:async b=>{if(!FB.sure(b,'Wirklich löschen?'))return;const l=FB.col('todos').filter(t=>t.done&&(!who||t.who===who)),gone=[];for(const t of l){if(!await FB.del('todos/'+t.id))break;gone.push(t)}if(gone.length)FB.toast(gone.length===1?'1 To-do gelöscht.':gone.length+' To-dos gelöscht.',async()=>{for(const t of gone)if(!await FB.put('todos/'+t.id,t))return false})},
@@ -57,14 +55,13 @@ Object.assign(FB.act,{
   save:v=>{const d=clean(v);if(!d.title){FB.toast('Trag noch ein, was zu tun ist.');return false}if(d.due===t.due&&t.day)d.day=t.day;if(listen().listen.length)d.liste=String(v.liste||'');return FB.patch('todos/'+t.id,d)},remove:async()=>{const u=await FB.swap('todos/'+t.id,null);if(u)FB.toast('Gelöscht.',u);return!!u}})}
 });
 FB.change.todos_haken=async el=>{el.disabled=true;const r=await finish(el.dataset.id,el.checked);el.disabled=false;if(r)FB.toast(r.text,r.undo);else el.checked=!el.checked};
-FB.change.todos_ziel=el=>{ziel=el.value};
 FB.gesagt['td-in']=()=>{seen();return FB.form.tdform()};
-FB.form.tdform=async()=>{const d=clean(read());if(!d.title)return FB.toast('Schreib noch dazu, was zu tun ist.');const id=await FB.new('todos',{...d,liste:wohin(),done:false,at:Date.now()});if(id){$('td-in').value='';seen();FB.toast('Eingetragen: '+[d.title,d.due&&dText(d.due),d.who].filter(Boolean).join(', ')+'.',()=>FB.del('todos/'+id))}};
+FB.form.tdform=async()=>{const d=clean(read());if(!d.title)return FB.toast('Schreib noch dazu, was zu tun ist.');const id=await FB.new('todos',{...d,liste:listen().neu,done:false,at:Date.now()});if(id){$('td-in').value='';seen();FB.toast('Eingetragen: '+[d.title,d.due&&dText(d.due),d.who].filter(Boolean).join(', ')+'.',()=>FB.del('todos/'+id))}};
 const now=()=>openT().filter(t=>t.due&&t.due<=FB.today());
 FB.module({id:'todos',name:'To-dos',person:'Toni Tutdas',short:'Toni',role:'Aufgaben der Erwachsenen',color:'#5b35bd',tint:'#cbb8ff',active:true,cols:['todos'],
  phone:[{hash:'todos',label:'To-dos',icon:'check'}],
  views:[{hash:'todos',title:'To-dos',lead:()=>{const n=openT().length,h=now().length;return n?n+' offen'+(h?', davon '+h+' bis heute.':'. Heute drängt nichts.'):'Alles erledigt.'},
-  html:'<datalist id="td-names"></datalist><div class="cols"><div><form id="tdform" class="td-new"><label for="td-in">Was ist zu tun?</label><div class="td-line"><input id="td-in" autocomplete="off" maxlength="240" placeholder="Freitag Reifen wechseln @Name"><button type="button" class="mik" data-act="sprich" data-feld="td-in" hidden aria-label="Sprechen"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="go">Eintragen</button></div><div class="td-seen" id="td-seen"></div><div id="td-ziel" class="gap"></div></form><div id="td-warten"></div><div class="td" id="td-list"></div><div class="td gap2" id="td-done"></div></div><div><div id="td-who"></div><div id="td-listen"></div></div></div>',draw:()=>FB.keep(draw)}],
+  html:'<datalist id="td-names"></datalist><div class="cols"><div><form id="tdform" class="td-new"><label for="td-in">Was ist zu tun?</label><div class="td-line"><input id="td-in" autocomplete="off" maxlength="240" placeholder="Freitag Reifen wechseln @Name"><button type="button" class="mik" data-act="sprich" data-feld="td-in" hidden aria-label="Sprechen"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="go">Eintragen</button></div><div class="td-seen" id="td-seen"></div></form><div id="td-warten"></div><div class="td" id="td-list"></div><div class="td gap2" id="td-done"></div></div><div><div id="td-who"></div><div id="td-listen"></div></div></div>',draw:()=>FB.keep(draw)}],
  init(){$('td-in').addEventListener('input',seen)},
  status(){const n=openT().length,h=now().length;return{text:n?n+' offen':'Alles erledigt',count:h}},
  brief(){const n=now().length;return n?[{text:n===1?'Ein To-do ist fällig.':n+' To-dos sind fällig.'}]:[]},

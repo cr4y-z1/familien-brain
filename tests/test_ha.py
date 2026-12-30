@@ -1,6 +1,6 @@
 """Kalender und To-do-Listen, die Home Assistant schon kennt."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -8,6 +8,7 @@ from custom_components.familien_brain.const import DOMAIN
 from custom_components.familien_brain.eintraege import termin, todo
 from custom_components.familien_brain.ha_kalender import eintrag
 from custom_components.familien_brain.hilfen import heute, plus
+from homeassistant.components.calendar import CalendarEvent
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed, async_mock_service
 
@@ -203,7 +204,8 @@ async def test_ziel_fehlt(hass, ha):
 async def test_mitternacht(hass):
     """Ende um Mitternacht zählt zum Vortag."""
     await hass.config.async_set_time_zone("Europe/Berlin")
-    x = eintrag({"start": "2026-07-01T20:00:00+02:00", "end": "2026-07-02T00:00:00+02:00", "summary": "Fest"})
+    a = datetime.fromisoformat("2026-07-01T20:00:00+02:00")
+    x = eintrag(CalendarEvent(start=a, end=a + timedelta(hours=4), summary="Fest"))
     assert x and (x["d"], x["s"], x["e"], x["x"]) == ("2026-07-01", "20:00", "24:00", "")
 
 
@@ -234,3 +236,36 @@ async def test_einstellungen(hass, ha):
     f = await o.async_configure(f["flow_id"], {"lesen": [K], "neu": K})
     assert b.entry.options == {"todo_listen": {"listen": [L], "neu": L}, "ha_kalender": {"lesen": [K], "neu": K}}
     await weiter(hass)
+
+
+async def test_bearbeiten(hass, ha, hass_ws_client):
+    """Bestehende Termine ändern und löschen, einzeln und als Serie."""
+    b = await start(hass)
+    s, h = b.speicher, heute()
+    for d in ({"title": "Zahnarzt", "date": plus(h, 1), "time": "15:00", "who": ["Mia"]}, {"title": "Turnen", "date": plus(h, 2), "time": "17:00", "repeat": "woche", "stop": plus(h, 30), "who": []}):
+        s.neu("termine", {"at": 1, **d})
+    await lauf(hass)
+    c = await hass_ws_client(hass)
+
+    def drin():
+        return [(x["t"], x["d"], x["s"]) for x in s.hole("kalender", "ha_familie")["items"]]
+
+    async def tu(t, n=0, umfang="nur", **neu):
+        x = [x for x in s.hole("kalender", "ha_familie")["items"] if x["t"] == t][n]
+        felder = {"title": x["t"], "date": x["d"], "time": x["s"], "end": x["e"], "until": x["x"], "who": x.get("w", []), "place": x["p"], **neu}
+        await c.send_json_auto_id({"type": "familien_brain/termin", "kalender": K, "uid": x["u"], "rid": x.get("r", ""), "umfang": umfang, "tag": x["d"], **({"felder": felder} if neu else {})})
+        return await c.receive_json()
+
+    assert (await tu("Zahnarzt", title="Kieferorthopäde", date=plus(h, 3), place="Praxis"))["success"]
+    x = next(x for x in s.hole("kalender", "ha_familie")["items"] if x["t"] == "Kieferorthopäde")
+    assert (x["d"], x["s"], x["p"], x["w"]) == (plus(h, 3), "15:00", "Praxis", ["Mia"])
+    r = await tu("Kieferorthopäde", title="")
+    assert not r["success"] and r["error"]["code"] == "termin"
+    assert (await tu("Kieferorthopäde"))["success"]
+    assert drin() == [("Turnen", plus(h, i), "17:00") for i in (2, 9, 16, 23, 30)]
+    assert (await tu("Turnen", 1, title="Turnfest"))["success"]
+    assert (await tu("Turnen", 2, "ab", time="18:00", end="19:00"))["success"]
+    assert drin() == [("Turnen", plus(h, 2), "17:00"), ("Turnfest", plus(h, 9), "17:00"), ("Turnen", plus(h, 16), "17:00"), ("Turnen", plus(h, 23), "18:00"), ("Turnen", plus(h, 30), "18:00")]
+    assert (await tu("Turnen", 0))["success"]
+    assert (await tu("Turnen", 1, "ab"))["success"]
+    assert drin() == [("Turnfest", plus(h, 9), "17:00"), ("Turnen", plus(h, 16), "17:00")]

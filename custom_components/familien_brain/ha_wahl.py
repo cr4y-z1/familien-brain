@@ -8,6 +8,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 
+from .ha_termin import aenderbar
+
 SCHLUESSEL = {"calendar": ("ha_kalender", "lesen"), "todo": ("todo_listen", "listen")}
 
 
@@ -55,4 +57,4 @@ def beschreibe(hass: HomeAssistant, wahl: list[str], alt: Any) -> list[dict[str,
         z, x = hass.states.get(e), er.async_get(hass).async_get(e)
         return (z and z.attributes.get("friendly_name")) or namen.get(e) or (x and (x.name or x.original_name)) or e.split(".", 1)[-1].replace("_", " ")
 
-    return [{"id": e, "name": name(e), "neu": nimmt_neues(hass, e)} for e in wahl]
+    return [{"id": e, "name": name(e), "neu": nimmt_neues(hass, e), **({"aendern": aenderbar(hass, e)} if e.startswith("calendar.") else {})} for e in wahl]

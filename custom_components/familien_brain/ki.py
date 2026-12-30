@@ -12,8 +12,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.httpx_client import get_async_client
 
-from .const import CHATGPT, CHATGPT_KONTO, CLAUDE, LOGGER
-from .konto import RESSOURCE, KontoFehler, konten
+from .const import CHATGPT, CLAUDE, LOGGER
 
 RUNDEN = 14
 MAX_TOKENS = 32000
@@ -450,59 +449,8 @@ class ChatGPT(KI):
         return a
 
 
-class ChatGPTKonto(ChatGPT):
-    """ChatGPT über den Tarif des angemeldeten Kontos. Dieser Weg nimmt nicht alle Felder der Responses-API an."""
-
-    def __init__(self, hass: HomeAssistant, daten: dict[str, Any]) -> None:
-        """Konto merken."""
-        super().__init__(hass, daten)
-        self.konto = str(daten["konto"])
-        self._fest = daten.get("token")  # im Einrichtungsdialog, bevor das Konto gespeichert ist
-
-    async def _token(self) -> str:
-        if self._fest:
-            return self._fest
-        try:
-            return await konten(self.hass).token(self.konto)
-        except KontoFehler as e:
-            raise KIFehler("not_granted" if e.endgueltig else "upstream_error", str(e)) from e
-
-    def _baue(self, http: Any) -> Any:
-        import openai  # noqa: PLC0415
-
-        # Ohne Wiederholungen: Ein erreichtes Limit soll sofort gemeldet werden
-        c = openai.AsyncOpenAI(api_key=self._token, http_client=http, base_url=self.adresse or RESSOURCE, max_retries=0)
-        c.platform_headers()
-        return c
-
-    async def modelle(self) -> list[tuple[str, str]]:
-        """Der Katalog des Kontos hat ein eigenes Format."""
-        import httpx  # noqa: PLC0415
-
-        try:
-            r = await get_async_client(self.hass).get((self.adresse or RESSOURCE) + "/models", headers={"Authorization": f"Bearer {await self._token()}"}, timeout=20.0)
-            liste = r.json().get("models") if r.status_code == 200 else None
-        except (httpx.HTTPError, ValueError, AttributeError) as e:
-            raise KIFehler("upstream_error", type(e).__name__) from e
-        if r.status_code in (401, 403):
-            LOGGER.warning("ChatGPT-Konto: HTTP %s %s", r.status_code, r.text[:300])
-            raise KIFehler("tarif", "Dieses Konto darf den Tarif hier nicht nutzen")
-        if not isinstance(liste, list):
-            raise KIFehler("upstream_error", f"HTTP {r.status_code}")
-        return [(m["slug"], str(m.get("display_name") or m["slug"])) for m in liste if isinstance(m, dict) and m.get("visibility") == "list" and m.get("slug")]
-
-    def _anfrage(self, verlauf: list, werkzeuge: list[Werkzeug], netz: bool) -> dict[str, Any]:
-        r = super()._anfrage(verlauf, werkzeuge, netz)
-        r.pop("max_output_tokens")
-        if eigene := [w for w in r.get("tools", []) if w["type"] == "function"]:
-            r["tools"] = [{"type": "namespace", "name": "familie", "description": "Werkzeuge des Familien Brain", "tools": eigene}, *(w for w in r["tools"] if w["type"] != "function")]
-        return r
-
-
 def ki_fuer(hass: HomeAssistant, daten: dict[str, Any] | None) -> KI | None:
     """Die eingerichtete KI oder None."""
-    if daten and daten.get("anbieter") == CHATGPT_KONTO:
-        return ChatGPTKonto(hass, daten) if daten.get("konto") else None
     if not daten or not daten.get("schluessel"):
         return None
     return {CLAUDE: Claude, CHATGPT: ChatGPT}.get(daten.get("anbieter"), lambda *_: None)(hass, daten)

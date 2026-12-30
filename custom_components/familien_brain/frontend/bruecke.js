@@ -70,6 +70,6 @@ const downloads={async save({filename,data}){const f=new File([data],filename,{t
  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]}))try{return await navigator.share({files:[f]})}catch(e){if(e?.name==='AbortError')throw{code:'declined'}}
  const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}};
 const teile={db,assets,comments,downloads,sample:info.ki?sample:null};
-window.claude={info,use:async n=>teile[n]??null,aufgabe,menue:()=>wirt.menue(),start:()=>wirt.start(),blob:id=>'/api/familien_brain/bild/'+encodeURIComponent(id)+'?t='+encodeURIComponent(wirt.info?.schluessel||'')};
+window.claude={info,use:async n=>teile[n]??null,aufgabe,termin:x=>ruf('termin',x),menue:()=>wirt.menue(),start:()=>wirt.start(),blob:id=>'/api/familien_brain/bild/'+encodeURIComponent(id)+'?t='+encodeURIComponent(wirt.info?.schluessel||'')};
 }
 }

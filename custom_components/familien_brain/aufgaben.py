@@ -16,7 +16,6 @@ from . import angebote, ausfluege, bericht, caldav, ha_kalender, post, rezepte, 
 from .const import DOMAIN, LOGGER, TAGE, TITEL, ZEITEN
 from .hilfen import AufgabeFehler, jetzt
 from .ki import KIFehler
-from .konto import konten
 from .netz import NetzFehler
 
 if TYPE_CHECKING:
@@ -122,7 +121,6 @@ class Aufgaben:
         return {**erg, **await ha_kalender.abgleichen(self.b)}
 
     async def _aufraeumen(self) -> int:
-        await konten(self.b.hass).auffrischen()
         return await self.b.speicher.aufraeumen()
 
     async def _auftraege(self) -> dict[str, Any]:

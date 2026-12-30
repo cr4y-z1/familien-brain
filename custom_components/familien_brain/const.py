@@ -16,7 +16,6 @@ SAMMLUNGEN = (
 
 CLAUDE = "claude"
 CHATGPT = "chatgpt"
-CHATGPT_KONTO = "chatgpt_konto"
 OHNE = "ohne"
 MODELL_CLAUDE = "claude-opus-5-6"
 

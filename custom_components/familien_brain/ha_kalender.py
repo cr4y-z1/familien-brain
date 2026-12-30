@@ -1,24 +1,20 @@
 """Termine liegen in den Kalendern von Home Assistant, zum Beispiel aus der CalDAV-Integration.
 
 Gelesen wird in die Sammlung kalender (kind 'ha'). Was die App oder Karl neu anlegt, steht nur kurz in termine und wandert von dort
-in den Kalender unter ziel. Ändern und Löschen bietet Home Assistant für CalDAV-Kalender nicht an.
+in den Kalender unter ziel. Ändern und Löschen steht in ha_termin.py.
 """
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
-import re
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-import voluptuous as vol
-
-from homeassistant.components.calendar import CalendarEntity
-from homeassistant.components.calendar.const import DATA_COMPONENT
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.components.calendar import CalendarEntity, CalendarEvent
 from homeassistant.util import dt as dt_util
 
 from .const import LOGGER
-from .hilfen import AufgabeFehler, abstand, arr, heute, ist_tag, jetzt, ms, norm, plus, text
+from .ha_termin import beschreibung, entitaet, wer, zeiten
+from .hilfen import AufgabeFehler, arr, heute, ist_tag, jetzt, ms, norm, plus, text
 from .kalender import WIEDERHOLT, regel, schritt
 
 if TYPE_CHECKING:
@@ -27,29 +23,16 @@ if TYPE_CHECKING:
 VOR = "ha_"
 # So lange lässt sich ein Eintrag in der App noch zurücknehmen, bevor er in den Kalender geht
 RUHE = 9000
-_FUER = re.compile(r"^Für ([^\d\n:.!?]{1,200})$")
 
 
-def _wer(x: Any) -> list[str]:
-    """Personen aus der Beschreibung, wie anlegen() sie schreibt: „Für Mia, Ben“."""
-    if not (m := _FUER.match(str(x or "").strip())):
-        return []
-    l = [n.strip() for n in m[1].split(",")]
-    return l if len(l) <= 8 and all(n and n[0].isupper() and len(n.split()) <= 2 for n in l) else []
-
-
-def eintrag(x: dict[str, Any]) -> dict[str, Any] | None:
-    """Ereignis aus calendar.get_events in der Form der App. Das Ende ist dort ausschließlich."""
-    a, z = str(x.get("start") or ""), str(x.get("end") or "")
-    kopf = {"t": text(x.get("summary"), 160) or "Ohne Titel", "p": text(x.get("location"), 100), **({"w": w} if (w := _wer(x.get("description"))) else {})}
-    if ist_tag(a):
-        letzter = plus(z, -1) if ist_tag(z) else a
+def eintrag(x: CalendarEvent) -> dict[str, Any]:
+    """Ereignis in der Form der App. Das Ende ist in Home Assistant ausschließlich. u und r (Serientermin) führen beim Ändern zurück."""
+    kopf = {"t": text(x.summary, 160) or "Ohne Titel", "p": text(x.location, 200), **({"w": w} if (w := wer(x.description)[0]) else {}), **({"u": x.uid} if x.uid else {}), **({"r": str(x.recurrence_id)} if x.recurrence_id else {})}
+    if not isinstance(x.start, datetime):
+        a, z = x.start.isoformat(), x.end.isoformat()
+        letzter = plus(z, -1)
         return {**kopf, "d": a, "s": "", "e": "", "x": letzter if letzter > a else ""}
-    try:
-        b = dt_util.as_local(datetime.fromisoformat(a))
-        e = dt_util.as_local(datetime.fromisoformat(z)) if z else b
-    except ValueError:
-        return None
+    b, e = dt_util.as_local(x.start), dt_util.as_local(x.end)
     tag, letzter, ende = b.date().isoformat(), e.date().isoformat(), e.strftime("%H:%M")
     if letzter > tag and ende == "00:00":
         letzter, ende = plus(letzter, -1), "24:00"
@@ -64,22 +47,21 @@ def putze(b: Brain) -> None:
             s.loesche("kalender", c["id"])
 
 
-async def _lies(b: Brain, e: str) -> bool:
+async def lies(b: Brain, e: str) -> bool:
     """Einen Kalender holen, einen Monat zurück und gut ein Jahr voraus."""
     s = b.speicher
     z = b.hass.states.get(e)
     name = (z and z.attributes.get("friendly_name")) or e
     start = jetzt().replace(hour=0, minute=0, second=0, microsecond=0)
+    k = entitaet(b.hass, e)
+    if k is None or not k.available:
+        return False
     try:
-        r = await b.hass.services.async_call(
-            "calendar", "get_events", {"start_date_time": start - timedelta(days=31), "end_date_time": start + timedelta(days=401)}, target={"entity_id": e}, blocking=True, return_response=True,
-        )
-    except (HomeAssistantError, vol.Invalid) as f:
+        l = await k.async_get_events(b.hass, start - timedelta(days=31), start + timedelta(days=401))
+    except Exception as f:  # noqa: BLE001 - jede Kalender-Integration wirft ihre eigenen Fehler
         LOGGER.warning("Kalender %s: %s", e, f)
         return False
-    if not r or e not in r:
-        return False
-    items = [x for x in map(eintrag, arr(r[e].get("events"))) if x][:1500]
+    items = [x for x in map(eintrag, l) if x][:1500]
     items.sort(key=lambda x: (x["d"], x["s"], x["t"]))
     i = VOR + e.split(".", 1)[-1]
     alt = s.hole("kalender", i) or {}
@@ -136,29 +118,14 @@ def _teile(t: dict[str, Any]) -> list[tuple[str, str]]:
 
 async def _lege_an(b: Brain, k: CalendarEntity, t: dict[str, Any]) -> None:
     """Termin über Home Assistant im Kalender anlegen."""
-    laenge = max(0, abstand(t["date"], t["until"])) if ist_tag(t.get("until")) else 0
-    zone = dt_util.get_default_time_zone()
-
-    def um(tag: str, h: str) -> datetime:
-        return (datetime.fromisoformat(plus(tag, 1) + "T00:00") if h == "24:00" else datetime.fromisoformat(f"{tag}T{h}")).replace(tzinfo=zone)
-
     teile = _teile(t)
     for nr, (a, z) in enumerate(teile):
-        letzter = plus(a, laenge)
-        von: Any
-        bis: Any
-        if t.get("time"):
-            von = um(a, t["time"])
-            bis = um(letzter, t["end"]) if t.get("end") else um(letzter, t["time"]) + timedelta(hours=1)
-            if bis <= von:
-                bis = von + timedelta(hours=1)
-        else:
-            von, bis = date.fromisoformat(a), date.fromisoformat(plus(letzter, 1))
+        von, bis = zeiten(t, a)
         mehr: dict[str, Any] = {}
         if t.get("place"):
             mehr["location"] = t["place"]
         if arr(t.get("who")):
-            mehr["description"] = "Für " + ", ".join(t["who"])
+            mehr["description"] = beschreibung(t["who"], "")
         if t.get("repeat") in WIEDERHOLT and a != z:
             mehr["rrule"] = regel(t, z)
         await k.async_create_event(summary=t["title"], dtstart=von, dtend=bis, **mehr)
@@ -197,8 +164,8 @@ async def _uebertrage(b: Brain, gelesen: set[str]) -> bool:
         e = t.get("ziel") if t.get("ziel") in b.kalender else b.ziel("calendar")
         if not e or e not in gelesen:
             continue
-        kal = b.hass.data[DATA_COMPONENT].get_entity(e) if DATA_COMPONENT in b.hass.data else None
-        if not isinstance(kal, CalendarEntity):
+        kal = entitaet(b.hass, e)
+        if kal is None:
             continue
         try:
             await _lege_an(b, kal, t)
@@ -209,7 +176,7 @@ async def _uebertrage(b: Brain, gelesen: set[str]) -> bool:
             s.aendere("termine", t["id"], {"ok": ms()})
         frisch.add(e)
     for e in frisch:
-        await _lies(b, e)
+        await lies(b, e)
     for t in s.alle("termine"):
         # Manche Kalender zeigen Neues erst später; bis dahin zeigt es die App selbst
         if t.get("ok") and (_steht(b, t) or ms() - t["ok"] > 3_600_000):
@@ -221,7 +188,7 @@ async def abgleichen(b: Brain) -> dict[str, Any]:
     """Alle Kalender lesen und Neues eintragen."""
     async with b.kalender_schloss:
         b.vorgaben()
-        gelesen = {e for e in b.kalender if await _lies(b, e)}
+        gelesen = {e for e in b.kalender if await lies(b, e)}
         fehlt = [e for e in b.kalender if e not in gelesen]
         if b.kalender and not gelesen:
             raise AufgabeFehler("Die Kalender in Home Assistant antworten gerade nicht.")
