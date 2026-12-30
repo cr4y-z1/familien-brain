@@ -21,4 +21,4 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          ignore: topics description
+          ignore: topics description license

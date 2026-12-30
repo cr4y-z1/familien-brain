@@ -40,7 +40,7 @@ Bei der Einrichtung wählst du die KI. Alles andere steht danach unter **Konfigu
 - **Feste Zeiten:** Wann die Mitarbeiter von selbst arbeiten. Leer heißt: nur auf Zuruf.
 - **Daten übernehmen oder sichern:** ZIP-Datei mit allen Einträgen und Fotos.
 
-Lade die Seite in der Seitenleiste neu, nachdem du etwas geändert hast.
+Willst du Daten übernehmen, mach das zuerst und verbinde Kalender und Postfach danach. Lade die Seite in der Seitenleiste neu, nachdem du etwas geändert hast.
 
 ## Gut zu wissen
 
