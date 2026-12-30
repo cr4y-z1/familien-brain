@@ -1,0 +1,15 @@
+{
+  "domain": "familien_brain",
+  "name": "Familien Brain",
+  "after_dependencies": ["mobile_app", "notify", "weather"],
+  "codeowners": ["@cr4y-z1"],
+  "config_flow": true,
+  "dependencies": ["file_upload", "frontend", "http", "panel_custom", "websocket_api"],
+  "documentation": "https://github.com/cr4y-z1/familien-brain",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/cr4y-z1/familien-brain/issues",
+  "requirements": ["anthropic>=0.120.0", "openai>=2.0.0"],
+  "single_config_entry": true,
+  "version": "1.0.0"
+}

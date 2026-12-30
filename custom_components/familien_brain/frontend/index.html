@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Familien Brain</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="schriften/schriften.css">
+<link rel="stylesheet" href="app.css"><link rel="stylesheet" href="kinder.css"><link rel="stylesheet" href="apotheke.css"><link rel="stylesheet" href="brotdose.css"><link rel="stylesheet" href="kalender.css"><link rel="stylesheet" href="ausfluege.css"><link rel="stylesheet" href="postfach.css"><link rel="stylesheet" href="reporterin.css"><link rel="stylesheet" href="angebote.css"></head><body>
+<nav id="rail" aria-label="Team"></nav>
+<div id="app">
+<div id="zurueck"></div>
+<header id="start"><div class="wrap"><h1 id="hello">Guten Tag</h1><p class="lead" id="lead">Einen Moment, das Team sortiert sich.</p>
+<form id="cmd"><button type="button" class="pic" data-act="photo" data-photo hidden aria-label="Foto anhängen"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg></button><textarea id="msg" rows="1" aria-label="Auftrag an den Chief of Staff" placeholder="Was liegt an?" style="grid-column:2"></textarea><button type="button" class="pic mik" data-act="sprich" data-feld="msg" hidden aria-label="Sprechen"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="go" id="send">Los</button></form>
+<input id="pic" type="file" accept="image/*" multiple hidden data-act="pic" aria-label="Fotos"><p id="picinfo" hidden style="margin-top:10px"><span></span><button type="button" data-act="nopic">Entfernen</button></p>
+<div class="chips" id="chips"></div><div id="reply" aria-live="polite" hidden></div>
+<div id="crew"></div></div></header>
+<header id="head" hidden><div class="wrap"><div class="txt" id="headtxt"></div><span class="who" id="headwho"></span></div></header>
+<div id="tabs" hidden></div>
+<main><div class="wrap">
+<section id="v-heute"><div id="entscheiden" hidden><h2>Deine Entscheidung</h2><div id="sug"></div></div>
+<div id="todayblocks"></div>
+<h2 class="gap2">Die nächsten sieben Tage</h2><div class="week" id="week"></div><div id="report"></div></section>
+<div id="views"></div></div></main></div>
+<nav id="bar" aria-label="Bereiche"></nav>
+<dialog id="dlg"></dialog><div id="toast" role="status" hidden></div>
+<script src="bruecke.js"></script>
+<script src="faces.js"></script>
+<script src="core.js"></script>
+<script src="sprache.js"></script>
+<script src="team.js"></script>
+<script src="kueche.js"></script>
+<script src="drucken.js"></script>
+<script src="formular.js"></script>
+<script src="kinder-bilder.js"></script>
+<script src="kinder.js"></script>
+<script src="brotdose-bilder.js"></script>
+<script src="brotdose.js"></script>
+<script src="todos.js"></script>
+<script src="apotheke.js"></script>
+<script src="apotheke-scan.js"></script>
+<script src="angebote.js"></script>
+<script src="prospekt.js"></script>
+<script src="ausfluege-bilder.js"></script>
+<script src="ausfluege.js"></script>
+<script src="kalender.js"></script>
+<script src="postfach.js"></script>
+<script src="reporterin.js"></script>
+<script src="plaetze.js"></script>
+<script>FB.start();FB.spracheStart()</script>
+</body></html>

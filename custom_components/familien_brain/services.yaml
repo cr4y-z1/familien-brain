@@ -1,0 +1,17 @@
+aufgabe_starten:
+  fields:
+    aufgabe:
+      required: true
+      example: angebote
+      selector:
+        select:
+          translation_key: aufgabe
+          options:
+            - kalender
+            - post
+            - rezepte
+            - auftraege
+            - angebote
+            - ausfluege
+            - runde
+            - bericht

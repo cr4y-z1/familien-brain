@@ -1,0 +1,317 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Familien Brain",
+        "description": "The assistants use an AI to read photos, mail and recipes and to talk to you. Usage is billed to your API credit with the provider; a Claude or ChatGPT subscription does not cover it. Without AI, calendar, lists, meal plan, medicine cabinet and chores work manually.",
+        "data": {
+          "anbieter": "AI provider",
+          "schluessel": "API key"
+        },
+        "data_description": {
+          "schluessel": "For Claude from the Claude Console (platform.claude.com), for ChatGPT from platform.openai.com. Leave empty to keep the stored key."
+        }
+      },
+      "modell": {
+        "title": "Choose a model",
+        "description": "The key works. More thoroughness takes longer and costs more.",
+        "data": {
+          "modell": "Model",
+          "aufwand": "Thoroughness"
+        },
+        "data_description": {
+          "modell": "You can type another model ID. Claude Opus 5.6 requires 30-day data retention at Anthropic."
+        }
+      }
+    },
+    "error": {
+      "schluessel_fehlt": "Please fill in all credentials.",
+      "invalid_auth": "The sign-in was rejected. Check the credentials.",
+      "cannot_connect": "The service cannot be reached.",
+      "keine_modelle": "No suitable model is available for this key.",
+      "unknown": "Unexpected error, see the log for details."
+    },
+    "abort": {
+      "single_instance_allowed": "Familien Brain is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Familien Brain",
+        "description": "Each page saves on its own. Reload the sidebar page afterwards.",
+        "menu_options": {
+          "ki": "AI access",
+          "kalender": "Apple calendars",
+          "post": "Mailbox",
+          "bericht": "Morning report and weather",
+          "laeden": "Stores for offers",
+          "zeiten": "Schedule",
+          "daten": "Import or back up data"
+        }
+      },
+      "ki": {
+        "title": "AI access",
+        "description": "The assistants use an AI to read photos, mail and recipes and to talk to you. Usage is billed to your API credit with the provider; a Claude or ChatGPT subscription does not cover it. Without AI, calendar, lists, meal plan, medicine cabinet and chores work manually.",
+        "data": {
+          "anbieter": "AI provider",
+          "schluessel": "API key"
+        },
+        "data_description": {
+          "schluessel": "For Claude from the Claude Console (platform.claude.com), for ChatGPT from platform.openai.com. Leave empty to keep the stored key."
+        }
+      },
+      "modell": {
+        "title": "Choose a model",
+        "description": "The key works. More thoroughness takes longer and costs more.",
+        "data": {
+          "modell": "Model",
+          "aufwand": "Thoroughness"
+        },
+        "data_description": {
+          "modell": "You can type another model ID. Claude Opus 5.6 requires 30-day data retention at Anthropic."
+        }
+      },
+      "kalender": {
+        "title": "Apple calendars",
+        "description": "You need an app-specific password, created at account.apple.com under Sign-In and Security. The regular password does not work.",
+        "data": {
+          "benutzer": "Apple ID (email)",
+          "passwort": "App-specific password",
+          "start": "Calendar service address",
+          "trennen": "Disconnect"
+        },
+        "data_description": {
+          "passwort": "Leave empty to keep the stored one.",
+          "start": "Only change this for another CalDAV service."
+        }
+      },
+      "kalender_wahl": {
+        "title": "Choose calendars",
+        "description": "Events created in the app go to exactly one calendar. Familien Brain never touches other entries there.",
+        "data": {
+          "lesen": "Show these calendars in the app",
+          "schreiben": "Write app events to this calendar"
+        }
+      },
+      "post": {
+        "title": "Mailbox",
+        "description": "Emil only reads: nothing is deleted, moved, sent or marked as read. The text of new mail goes to the configured AI for summarising. A separate mailbox for family mail works best.",
+        "data": {
+          "server": "IMAP server",
+          "port": "Port",
+          "benutzer": "Username",
+          "passwort": "Password",
+          "ordner": "Folder",
+          "trennen": "Disconnect"
+        },
+        "data_description": {
+          "port": "993 for encrypted connections (SSL/TLS), others are not supported.",
+          "passwort": "Leave empty to keep the stored one."
+        }
+      },
+      "bericht": {
+        "title": "Morning report and weather",
+        "description": "Frieda's report and results of tasks arrive as notifications on these devices. The Home Assistant app must be signed in there.",
+        "data": {
+          "ziele": "Devices",
+          "wetter": "Weather for report and outings"
+        }
+      },
+      "laeden": {
+        "title": "Stores for offers",
+        "menu_options": {
+          "laden_neu": "Add or complete a store",
+          "laden_weg": "Remove stores"
+        }
+      },
+      "laden_neu": {
+        "title": "Add a store",
+        "description": "Penny, Aldi Nord and Kaufland are read directly. For most others the AI searches the web. EDEKA and Rossmann do not allow automated access; upload the leaflet as PDF or take a photo in the app.",
+        "data": {
+          "kette": "Chain",
+          "name": "Name in the app",
+          "filiale": "Store number",
+          "url": "Offers page of your store"
+        },
+        "data_description": {
+          "name": "Leave empty to use the chain's name.",
+          "filiale": "Only for Kaufland, for example DE1234. Otherwise prices may be for another city.",
+          "url": "The link in the app leads there, for example to the leaflet."
+        }
+      },
+      "laden_weg": {
+        "title": "Remove stores",
+        "data": {
+          "weg": "Remove these stores"
+        }
+      },
+      "zeiten": {
+        "title": "Schedule",
+        "description": "Times such as 05:02, several separated by commas. Empty means on demand only. No days selected means every day.",
+        "data": {
+          "post": "Fetch mail",
+          "kalender": "Sync calendars",
+          "bericht": "Send morning report",
+          "ausfluege": "Search for outings",
+          "ausfluege_tage": "Outings on these days",
+          "runde": "Karl's daily round",
+          "angebote": "Read offers",
+          "angebote_tage": "Offers on these days"
+        }
+      },
+      "daten": {
+        "title": "Data",
+        "menu_options": {
+          "einlesen": "Import data from a file",
+          "sichern": "Download a backup"
+        }
+      },
+      "einlesen": {
+        "title": "Import data",
+        "description": "Choose the ZIP file with the previous data.",
+        "data": {
+          "datei": "File",
+          "leeren": "Delete existing data first"
+        },
+        "data_description": {
+          "leeren": "When off, entries are added; identical ones are replaced."
+        }
+      },
+      "eingelesen": {
+        "title": "Imported",
+        "description": "{eintraege} entries and {fotos} photos are in Familien Brain."
+      },
+      "sichern": {
+        "title": "Download a backup",
+        "description": "[Download backup]({adresse})\n\nThe link is valid for ten minutes. The file contains all family data and photos but no passwords."
+      }
+    },
+    "error": {
+      "schluessel_fehlt": "Please fill in all credentials.",
+      "invalid_auth": "The sign-in was rejected. Check the credentials.",
+      "cannot_connect": "The service cannot be reached.",
+      "keine_modelle": "No suitable model is available for this key.",
+      "unknown": "Unexpected error, see the log for details.",
+      "nur_https": "The address must start with https.",
+      "keine_kalender": "There is no calendar in this account.",
+      "ordner_fehlt": "This folder does not exist in the mailbox.",
+      "zeit": "Write times such as 05:02, separated by commas.",
+      "filiale": "Store numbers look like DE1234.",
+      "name_fehlt": "Give the store a name.",
+      "ein_laden": "At least one store must remain.",
+      "datei": "This is not a Familien Brain backup."
+    },
+    "abort": {
+      "nicht_bereit": "Familien Brain is not running."
+    }
+  },
+  "selector": {
+    "anbieter": {
+      "options": {
+        "claude": "Claude (Anthropic)",
+        "chatgpt": "ChatGPT (OpenAI)",
+        "ohne": "Without AI"
+      }
+    },
+    "aufwand": {
+      "options": {
+        "low": "Quick",
+        "medium": "Balanced",
+        "high": "Thorough"
+      }
+    },
+    "schreiben": {
+      "options": {
+        "ohne": "Do not write, read only"
+      }
+    },
+    "tage": {
+      "options": {
+        "0": "Monday",
+        "1": "Tuesday",
+        "2": "Wednesday",
+        "3": "Thursday",
+        "4": "Friday",
+        "5": "Saturday",
+        "6": "Sunday"
+      }
+    },
+    "aufgabe": {
+      "options": {
+        "kalender": "Sync calendars",
+        "post": "Fetch mail",
+        "rezepte": "Read recipes from links",
+        "auftraege": "Work through tasks",
+        "angebote": "Read offers",
+        "ausfluege": "Search for outings",
+        "runde": "Karl's daily round",
+        "bericht": "Send morning report"
+      }
+    }
+  },
+  "entity": {
+    "button": {
+      "post": {
+        "name": "Fetch mail"
+      },
+      "kalender": {
+        "name": "Sync calendars"
+      },
+      "angebote": {
+        "name": "Read offers"
+      },
+      "ausfluege": {
+        "name": "Search for outings"
+      },
+      "runde": {
+        "name": "Karl's daily round"
+      },
+      "bericht": {
+        "name": "Send morning report"
+      }
+    },
+    "calendar": {
+      "familie": {
+        "name": "Family calendar"
+      }
+    },
+    "sensor": {
+      "essen": {
+        "name": "Dinner today"
+      },
+      "post": {
+        "name": "Important mail"
+      },
+      "tag": {
+        "name": "Day at a glance"
+      }
+    },
+    "todo": {
+      "todos": {
+        "name": "To-dos"
+      },
+      "einkauf": {
+        "name": "Shopping, added manually"
+      }
+    }
+  },
+  "issues": {
+    "zugang": {
+      "title": "Familien Brain: access denied ({was})",
+      "description": "Access for {was} was rejected. Enter it again under Settings, Devices & services, Familien Brain, Configure."
+    }
+  },
+  "services": {
+    "aufgabe_starten": {
+      "name": "Start a task",
+      "description": "Calls a Familien Brain assistant into action and waits for the result.",
+      "fields": {
+        "aufgabe": {
+          "name": "Task",
+          "description": "What to do."
+        }
+      }
+    }
+  }
+}

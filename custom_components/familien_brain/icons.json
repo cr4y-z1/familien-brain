@@ -1,0 +1,23 @@
+{
+  "entity": {
+    "button": {
+      "post": {"default": "mdi:email-sync"},
+      "kalender": {"default": "mdi:calendar-sync"},
+      "angebote": {"default": "mdi:tag-search"},
+      "ausfluege": {"default": "mdi:map-search"},
+      "runde": {"default": "mdi:clipboard-play"},
+      "bericht": {"default": "mdi:newspaper-variant"}
+    },
+    "calendar": {"familie": {"default": "mdi:calendar-heart"}},
+    "sensor": {
+      "essen": {"default": "mdi:silverware-fork-knife"},
+      "post": {"default": "mdi:email-alert"},
+      "tag": {"default": "mdi:newspaper-variant-outline"}
+    },
+    "todo": {
+      "todos": {"default": "mdi:checkbox-marked-outline"},
+      "einkauf": {"default": "mdi:cart"}
+    }
+  },
+  "services": {"aufgabe_starten": {"service": "mdi:account-hard-hat"}}
+}

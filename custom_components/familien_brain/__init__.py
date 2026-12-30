@@ -1,0 +1,181 @@
+"""Familien Brain: der Familienassistent als Seite in Home Assistant."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import secrets
+import time
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.components import frontend, panel_custom
+from homeassistant.components.http import StaticPathConfig
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, callback
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
+
+from . import http, websocket
+from .aufgaben import Aufgaben
+from .const import DOMAIN, KETTEN, LAEDEN, LOGGER, PANEL, TITEL
+from .hilfen import AufgabeFehler
+from .ki import KIFehler, ki_fuer
+from .store import Speicher, neue_id
+
+PLATFORMS = [Platform.BUTTON, Platform.CALENDAR, Platform.SENSOR, Platform.TODO]
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+KI_SAETZE = {
+    "not_granted": "Der KI-Zugang wurde abgelehnt. Prüfe den Schlüssel in den Einstellungen der Integration.",
+    "rate_limited": "Die KI hat gerade ein Limit erreicht oder das Guthaben ist aufgebraucht. Versuch es später noch einmal.",
+    "refusal": "Die KI wollte darauf nicht antworten.",
+    "invalid_json": "Die Antwort der KI war nicht lesbar. Versuch es noch einmal.",
+    "image_rejected": "Die KI konnte das Bild nicht lesen.",
+}
+
+
+class Brain:
+    """Alles, was zu einer eingerichteten Familie gehört."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, version: str) -> None:
+        """Teile zusammensetzen."""
+        self.hass = hass
+        self.entry = entry
+        self.version = version
+        # Beides überlebt das Neuladen nach geänderten Einstellungen, damit offene Seiten verbunden bleiben
+        self.speicher, self.schluessel = hass.data.setdefault(f"{DOMAIN}_dauerhaft", (Speicher(hass), secrets.token_urlsafe(24)))
+        self.ki = ki_fuer(hass, entry.options.get("ki"))
+        self.laeufe: dict[str, dict[str, Any]] = {}
+        self._ki_bilder: dict[str, tuple[float, str, bytes]] = {}
+        self.aufgaben = Aufgaben(self)
+
+    def laeden(self) -> list[dict[str, Any]]:
+        """Eingerichtete Läden, sonst die üblichen."""
+        liste = self.entry.options.get("laeden") or [{"id": k, "name": KETTEN[k]["kurz"], "kette": k} for k in LAEDEN]
+        out = []
+        for l in liste:
+            k = KETTEN.get(l.get("kette"), KETTEN["andere"])
+            out.append({"kurz": l["name"] if l.get("kette") == "andere" else k["kurz"], "app": k.get("app", ""), "suche": k.get("suche", ""), "pdf": "", **{a: b for a, b in l.items() if b}, "url": l.get("url") or k["url"]})
+        # Zwei Märkte derselben Kette brauchen unterscheidbare Kurznamen
+        for l in out:
+            if sum(x["kurz"] == l["kurz"] for x in out) > 1:
+                l["kurz"] = l["name"]
+        return out
+
+    def info(self) -> dict[str, Any]:
+        """Was die Seite über die Einrichtung wissen muss."""
+        o = self.entry.options
+        return {
+            "version": self.version, "ki": {"anbieter": self.ki.name, "modell": self.ki.modell} if self.ki else None, "laeden": self.laeden(), "post": bool(o.get("post")), "kalender": bool(o.get("kalender")),
+            "bericht": bool((o.get("bericht") or {}).get("ziele")), "schluessel": self.schluessel,
+        }
+
+    def satz(self, e: KIFehler) -> str:
+        """KI-Fehler als Satz für die Familie."""
+        return KI_SAETZE.get(e.code, "Die KI antwortet gerade nicht. Versuch es später noch einmal.")
+
+    @callback
+    def ki_bild(self, art: str, daten: bytes) -> str:
+        """Ein Bild für die nächste Anfrage merken, höchstens zehn Minuten."""
+        t = time.monotonic()
+        self._ki_bilder = {k: v for k, v in self._ki_bilder.items() if v[0] > t - 600}
+        while len(self._ki_bilder) >= 60:
+            self._ki_bilder.pop(next(iter(self._ki_bilder)))
+        i = neue_id()
+        self._ki_bilder[i] = (t, art, daten)
+        return i
+
+    @callback
+    def nimm_ki_bild(self, i: str) -> tuple[str, bytes]:
+        """Gemerktes Bild abholen."""
+        if (b := self._ki_bilder.pop(i, None)) is None:
+            raise KIFehler("image_rejected", "Das Bild ist nicht mehr da")
+        return b[1], b[2]
+
+    async def mitteilen(self, titel: str, text: str) -> int:
+        """An die ausgewählten Geräte senden; liefert, bei wie vielen es klappte."""
+        n = 0
+        for z in (self.entry.options.get("bericht") or {}).get("ziele") or []:
+            try:
+                if z.startswith("notify."):
+                    await self.hass.services.async_call("notify", "send_message", {"title": titel, "message": text}, target={"entity_id": z}, blocking=True)
+                else:
+                    ziel = f"/{PANEL}"
+                    await self.hass.services.async_call("notify", z, {"title": titel, "message": text, "data": {"url": ziel, "clickAction": ziel}}, blocking=True)
+                n += 1
+            except (HomeAssistantError, vol.Invalid) as e:
+                LOGGER.warning("Mitteilung an %s: %s", z, e)
+        return n
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Was es unabhängig von der Einrichtung gibt."""
+    websocket.einrichten(hass)
+    for v in (http.BildHochladen, http.BildZeigen, http.KIBild, http.Sicherung):
+        hass.http.register_view(v)
+    version = str((await async_get_integration(hass, DOMAIN)).version)
+    ordner = Path(__file__).parent
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(f"/{DOMAIN}_app/{version}", str(ordner / "frontend"), True), StaticPathConfig(f"/{DOMAIN}_panel/{version}", str(ordner / "panel"), True)]
+    )
+
+    async def aufgabe(call: ServiceCall) -> dict[str, Any] | None:
+        b: Brain | None = hass.data.get(DOMAIN)
+        if b is None:
+            raise ServiceValidationError("Das Familien Brain ist nicht eingerichtet.")
+        try:
+            r = await b.aufgaben.starte(call.data["aufgabe"])
+        except AufgabeFehler as e:
+            raise HomeAssistantError(str(e)) from e
+        return r if call.return_response and isinstance(r, dict) else {} if call.return_response else None
+
+    hass.services.async_register(
+        DOMAIN, "aufgabe_starten", aufgabe, vol.Schema({vol.Required("aufgabe"): vol.In(["kalender", "post", "rezepte", "auftraege", "angebote", "ausfluege", "runde", "bericht"])}), supports_response=SupportsResponse.OPTIONAL
+    )
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Familien Brain starten."""
+    version = str((await async_get_integration(hass, DOMAIN)).version)
+    b = Brain(hass, entry, version)
+    if not b.speicher.geladen:
+        await b.speicher.laden()
+    k = entry.options.get("kalender") or {}
+    ziel = {"schreib": k.get("schreiben") or "", "apple": bool(k)}
+    if b.speicher.einstellung("kalender") != ziel:
+        b.speicher.setze("settings", "kalender", ziel)
+    hass.data[DOMAIN] = b
+    if PANEL not in hass.data.get(frontend.DATA_PANELS, {}):
+        await panel_custom.async_register_panel(
+            hass, frontend_url_path=PANEL, webcomponent_name="familien-brain-panel", sidebar_title=TITEL, sidebar_icon="mdi:home-heart", module_url=f"/{DOMAIN}_panel/{version}/panel.js",
+            embed_iframe=False, require_admin=False, config={"app": f"/{DOMAIN}_app/{version}/index.html"},
+        )
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    b.aufgaben.plane()
+    entry.async_on_unload(b.aufgaben.halt)
+    entry.async_on_unload(entry.add_update_listener(_neu_laden))
+    return True
+
+
+async def _neu_laden(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Familien Brain anhalten."""
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+    b: Brain = hass.data.pop(DOMAIN)
+    await b.speicher.sichern()
+    frontend.async_remove_panel(hass, PANEL)
+    return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Beim Entfernen auch die Daten löschen; Fotos bleiben im Ordner familien_brain liegen."""
+    alt = hass.data.pop(f"{DOMAIN}_dauerhaft", None)
+    await (alt[0] if alt else Speicher(hass)).entfernen()

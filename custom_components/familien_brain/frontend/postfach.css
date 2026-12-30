@@ -1,0 +1,25 @@
+/* Postfach: Briefe mit Marke, die Frist steht auf der Marke */
+.po,.po-kurz{--po:light-dark(#0b666a,#97dcd8)}
+.po-neu{background:#0b666a;color:#fff;border-radius:22px;padding:20px}.po-neu label{font:700 24px/1.1 var(--display);margin-bottom:12px}
+.po-neu textarea{border:0;background:#fff;color:#1b1d3d;min-height:104px;margin-bottom:10px;display:block}.po-neu textarea::placeholder{color:#5b5d7c}
+.po-neu button{background:#ffffff26;color:#fff}.po-neu button:hover{background:#ffffff3d}.po-neu button.go{background:#ffd34d;color:#1b1d3d}.po-neu button.go:hover{background:#ffdf7d}
+#po-msg:not(:empty){margin-top:12px;font-weight:500}
+.po-brief{display:grid;grid-template-columns:72px minmax(0,1fr);gap:18px;padding:22px 0 12px;border-bottom:1.5px solid var(--line)}
+.po-brief h3{font-size:22px;margin:3px 0 7px;overflow-wrap:anywhere}.po-brief p{overflow-wrap:anywhere}
+.po-marke{width:72px;height:84px;flex:none;display:grid;place-content:center;justify-items:center;background:#97dcd8;color:#073f42;mask:radial-gradient(circle at 50% 50%,#0000 0 3.5px,#000 4px) -6px -6px/12px 12px,linear-gradient(#000 0 0) center/calc(100% - 12px) calc(100% - 12px) no-repeat;-webkit-mask:radial-gradient(circle at 50% 50%,#0000 0 3.5px,#000 4px) -6px -6px/12px 12px,linear-gradient(#000 0 0) center/calc(100% - 12px) calc(100% - 12px) no-repeat}
+.po-marke b{font:700 34px/1 var(--display)}.po-marke small{font-weight:600;font-size:14px;line-height:1.2}.po-marke .ico{width:34px;height:34px}
+.po-marke.eil{background:#ffd34d;color:#1b1d3d}
+.po-tun{margin-top:14px;display:grid;gap:6px}.po-tun li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--lift);border-radius:12px;padding:8px 8px 8px 14px}
+.po-tun b{font-weight:600;overflow-wrap:anywhere}.po-tun small{display:block;color:var(--soft);font-size:14px}.po-da{font-size:15px;font-weight:600;color:var(--po);padding-right:8px}
+.po-tun button,#po-stand button{background:var(--bg)}.po-tun button:hover,#po-stand button:hover{background:color-mix(in srgb,var(--bg),var(--ink) 7%)}
+.po-fuss{gap:0;margin:6px 0 0 -10px}
+.po-warn{background:light-dark(#ffe9e4,#4a201b);border-radius:12px;padding:10px 14px;margin-bottom:8px}
+.po-regeln{display:grid;gap:12px;margin-top:18px}.po-regeln b{display:block}.po-regeln p{overflow-wrap:anywhere}
+.po-daten{display:grid;grid-template-columns:minmax(90px,auto) minmax(0,1fr);gap:8px 18px;margin:18px 0 0}.po-daten dt{color:var(--soft)}.po-daten dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.po-link{display:inline-flex;align-items:center;min-height:44px;padding:0 10px;font-weight:600}
+.po-kurz{display:grid;gap:4px;margin-top:12px}.po-kurz button{width:100%;display:grid;grid-template-columns:72px minmax(0,1fr);gap:16px;align-items:center;text-align:left;white-space:normal;background:none;padding:8px 0}.po-kurz button:hover b{text-decoration:underline}
+.po-kurz button>span:last-child b{font:700 19px/1.15 var(--display);overflow-wrap:anywhere}.po-kurz button>span:last-child small{display:block;font-weight:400;font-size:15px;line-height:1.4;color:var(--soft);margin-top:4px;overflow-wrap:anywhere}
+@media(max-width:480px){.po-brief{grid-template-columns:60px minmax(0,1fr);gap:14px}.po-brief .po-marke{width:60px;height:72px}.po-brief .po-marke b{font-size:28px}.po-tun li:has(button){grid-template-columns:minmax(0,1fr)}.po-tun button{justify-self:start}}
+
+.po-hol{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:18px}.po-hol .go{min-height:52px}.po-hol p{flex:1 1 200px;margin:0;font-weight:500}.po-hol p:empty{display:none}
+.po-karl{margin-top:10px;padding-left:12px;border-left:3px solid var(--po)}.po-fuss{flex-wrap:wrap}#po-karl:not(:empty){margin-bottom:18px}

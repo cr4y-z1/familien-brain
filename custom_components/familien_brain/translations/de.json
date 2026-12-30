@@ -1,0 +1,317 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Familien Brain",
+        "description": "Die Mitarbeiter lesen Fotos, Post und Rezepte mit einer KI und unterhalten sich mit euch. Abgerechnet wird über euer Guthaben beim Anbieter, ein Abo von Claude oder ChatGPT zählt dafür nicht. Ohne KI funktionieren Kalender, Listen, Essensplan, Apotheke und Kinderaufgaben von Hand.",
+        "data": {
+          "anbieter": "KI-Anbieter",
+          "schluessel": "API-Schlüssel"
+        },
+        "data_description": {
+          "schluessel": "Bei Claude aus der Claude Console (platform.claude.com), bei ChatGPT von platform.openai.com. Leer lassen, um den gespeicherten Schlüssel zu behalten."
+        }
+      },
+      "modell": {
+        "title": "Modell wählen",
+        "description": "Der Schlüssel funktioniert. Höhere Gründlichkeit dauert länger und kostet mehr.",
+        "data": {
+          "modell": "Modell",
+          "aufwand": "Gründlichkeit"
+        },
+        "data_description": {
+          "modell": "Eine andere Modellkennung kannst du eintippen. Claude Opus 5.6 setzt voraus, dass Anthropic Anfragen 30 Tage aufbewahren darf."
+        }
+      }
+    },
+    "error": {
+      "schluessel_fehlt": "Bitte fülle alle Zugangsdaten aus.",
+      "invalid_auth": "Die Anmeldung wurde abgelehnt. Prüfe die Zugangsdaten.",
+      "cannot_connect": "Der Dienst ist nicht erreichbar.",
+      "keine_modelle": "Für diesen Schlüssel ist kein passendes Modell freigeschaltet.",
+      "unknown": "Unerwarteter Fehler, Einzelheiten stehen im Protokoll."
+    },
+    "abort": {
+      "single_instance_allowed": "Das Familien Brain ist schon eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Familien Brain",
+        "description": "Jede Seite speichert für sich. Lade danach die Seite in der Seitenleiste neu.",
+        "menu_options": {
+          "ki": "KI-Zugang",
+          "kalender": "Apple-Kalender",
+          "post": "Postfach",
+          "bericht": "Morgenbericht und Wetter",
+          "laeden": "Läden für die Angebote",
+          "zeiten": "Feste Zeiten",
+          "daten": "Daten übernehmen oder sichern"
+        }
+      },
+      "ki": {
+        "title": "KI-Zugang",
+        "description": "Die Mitarbeiter lesen Fotos, Post und Rezepte mit einer KI und unterhalten sich mit euch. Abgerechnet wird über euer Guthaben beim Anbieter, ein Abo von Claude oder ChatGPT zählt dafür nicht. Ohne KI funktionieren Kalender, Listen, Essensplan, Apotheke und Kinderaufgaben von Hand.",
+        "data": {
+          "anbieter": "KI-Anbieter",
+          "schluessel": "API-Schlüssel"
+        },
+        "data_description": {
+          "schluessel": "Bei Claude aus der Claude Console (platform.claude.com), bei ChatGPT von platform.openai.com. Leer lassen, um den gespeicherten Schlüssel zu behalten."
+        }
+      },
+      "modell": {
+        "title": "Modell wählen",
+        "description": "Der Schlüssel funktioniert. Höhere Gründlichkeit dauert länger und kostet mehr.",
+        "data": {
+          "modell": "Modell",
+          "aufwand": "Gründlichkeit"
+        },
+        "data_description": {
+          "modell": "Eine andere Modellkennung kannst du eintippen. Claude Opus 5.6 setzt voraus, dass Anthropic Anfragen 30 Tage aufbewahren darf."
+        }
+      },
+      "kalender": {
+        "title": "Apple-Kalender",
+        "description": "Du brauchst ein app-spezifisches Passwort. Du erstellst es auf account.apple.com unter Anmeldung und Sicherheit. Das normale Passwort funktioniert nicht.",
+        "data": {
+          "benutzer": "Apple-ID (E-Mail)",
+          "passwort": "App-spezifisches Passwort",
+          "start": "Adresse des Kalenderdienstes",
+          "trennen": "Verbindung trennen"
+        },
+        "data_description": {
+          "passwort": "Leer lassen, um das gespeicherte zu behalten.",
+          "start": "Nur ändern, wenn du einen anderen CalDAV-Dienst nutzt."
+        }
+      },
+      "kalender_wahl": {
+        "title": "Kalender wählen",
+        "description": "In der App eingetragene Termine kommen in genau einen Kalender. Andere Einträge dort fasst das Familien Brain nie an.",
+        "data": {
+          "lesen": "Diese Kalender in der App zeigen",
+          "schreiben": "Termine der App in diesen Kalender schreiben"
+        }
+      },
+      "post": {
+        "title": "Postfach",
+        "description": "Emil liest nur: Er löscht, verschiebt und sendet nichts und markiert nichts als gelesen. Der Text neuer Mails geht zur Zusammenfassung an die eingerichtete KI. Nimm am besten ein eigenes Postfach für Familienpost.",
+        "data": {
+          "server": "IMAP-Server",
+          "port": "Port",
+          "benutzer": "Benutzername",
+          "passwort": "Passwort",
+          "ordner": "Ordner",
+          "trennen": "Verbindung trennen"
+        },
+        "data_description": {
+          "port": "993 für verschlüsselte Verbindungen (SSL/TLS), andere werden nicht unterstützt.",
+          "passwort": "Leer lassen, um das gespeicherte zu behalten."
+        }
+      },
+      "bericht": {
+        "title": "Morgenbericht und Wetter",
+        "description": "Friedas Bericht und Ergebnisse von Aufträgen kommen als Mitteilung auf diese Geräte. Dafür muss dort die Home-Assistant-App angemeldet sein.",
+        "data": {
+          "ziele": "Geräte",
+          "wetter": "Wetter für Bericht und Ausflüge"
+        }
+      },
+      "laeden": {
+        "title": "Läden für die Angebote",
+        "menu_options": {
+          "laden_neu": "Laden hinzufügen oder ergänzen",
+          "laden_weg": "Läden entfernen"
+        }
+      },
+      "laden_neu": {
+        "title": "Laden hinzufügen",
+        "description": "Penny, Aldi Nord und Kaufland liest Rudi direkt. Bei den meisten anderen sucht die KI im Netz. EDEKA und Rossmann lassen automatische Abrufe nicht zu; dort lädst du den Prospekt in der App als PDF hoch oder fotografierst ihn.",
+        "data": {
+          "kette": "Kette",
+          "name": "Name in der App",
+          "filiale": "Filialnummer",
+          "url": "Angebotsseite deines Markts"
+        },
+        "data_description": {
+          "name": "Zum Beispiel EDEKA am Markt. Leer lassen für den Namen der Kette.",
+          "filiale": "Nur für Kaufland, zum Beispiel DE1234. Sonst gelten die Preise vielleicht für eine andere Stadt.",
+          "url": "Dorthin führt der Link in der App, zum Beispiel zum Prospekt."
+        }
+      },
+      "laden_weg": {
+        "title": "Läden entfernen",
+        "data": {
+          "weg": "Diese Läden entfernen"
+        }
+      },
+      "zeiten": {
+        "title": "Feste Zeiten",
+        "description": "Uhrzeiten wie 05:02, mehrere mit Komma. Leer heißt: nur auf Zuruf. Ohne ausgewählte Tage gilt jeder Tag.",
+        "data": {
+          "post": "Postfach abrufen",
+          "kalender": "Kalender abgleichen",
+          "bericht": "Morgenbericht senden",
+          "ausfluege": "Ausflugsideen suchen",
+          "ausfluege_tage": "Ausflugsideen an diesen Tagen",
+          "runde": "Tagesrunde von Karl",
+          "angebote": "Angebote lesen",
+          "angebote_tage": "Angebote an diesen Tagen"
+        }
+      },
+      "daten": {
+        "title": "Daten",
+        "menu_options": {
+          "einlesen": "Daten aus einer Datei übernehmen",
+          "sichern": "Sicherung herunterladen"
+        }
+      },
+      "einlesen": {
+        "title": "Daten übernehmen",
+        "description": "Wähle die ZIP-Datei mit den bisherigen Daten.",
+        "data": {
+          "datei": "Datei",
+          "leeren": "Vorhandene Daten vorher löschen"
+        },
+        "data_description": {
+          "leeren": "Ausgeschaltet kommen die Einträge zu den vorhandenen dazu, gleiche werden ersetzt."
+        }
+      },
+      "eingelesen": {
+        "title": "Übernommen",
+        "description": "{eintraege} Einträge und {fotos} Fotos sind im Familien Brain."
+      },
+      "sichern": {
+        "title": "Sicherung herunterladen",
+        "description": "[Sicherung herunterladen]({adresse})\n\nDer Link gilt zehn Minuten. Die Datei enthält alle Familiendaten und Fotos, aber keine Passwörter."
+      }
+    },
+    "error": {
+      "schluessel_fehlt": "Bitte fülle alle Zugangsdaten aus.",
+      "invalid_auth": "Die Anmeldung wurde abgelehnt. Prüfe die Zugangsdaten.",
+      "cannot_connect": "Der Dienst ist nicht erreichbar.",
+      "keine_modelle": "Für diesen Schlüssel ist kein passendes Modell freigeschaltet.",
+      "unknown": "Unerwarteter Fehler, Einzelheiten stehen im Protokoll.",
+      "nur_https": "Die Adresse muss mit https beginnen.",
+      "keine_kalender": "Unter diesem Zugang gibt es keinen Kalender.",
+      "ordner_fehlt": "Diesen Ordner gibt es im Postfach nicht.",
+      "zeit": "Schreib Uhrzeiten wie 05:02, mehrere mit Komma.",
+      "filiale": "Die Filialnummer sieht aus wie DE1234.",
+      "name_fehlt": "Gib dem Laden einen Namen.",
+      "ein_laden": "Mindestens ein Laden muss bleiben.",
+      "datei": "Das ist keine Sicherung vom Familien Brain."
+    },
+    "abort": {
+      "nicht_bereit": "Das Familien Brain läuft gerade nicht."
+    }
+  },
+  "selector": {
+    "anbieter": {
+      "options": {
+        "claude": "Claude (Anthropic)",
+        "chatgpt": "ChatGPT (OpenAI)",
+        "ohne": "Ohne KI"
+      }
+    },
+    "aufwand": {
+      "options": {
+        "low": "Zügig",
+        "medium": "Ausgewogen",
+        "high": "Gründlich"
+      }
+    },
+    "schreiben": {
+      "options": {
+        "ohne": "Nicht schreiben, nur lesen"
+      }
+    },
+    "tage": {
+      "options": {
+        "0": "Montag",
+        "1": "Dienstag",
+        "2": "Mittwoch",
+        "3": "Donnerstag",
+        "4": "Freitag",
+        "5": "Samstag",
+        "6": "Sonntag"
+      }
+    },
+    "aufgabe": {
+      "options": {
+        "kalender": "Kalender abgleichen",
+        "post": "Postfach abrufen",
+        "rezepte": "Rezepte von Links lesen",
+        "auftraege": "Aufträge abarbeiten",
+        "angebote": "Angebote lesen",
+        "ausfluege": "Ausflugsideen suchen",
+        "runde": "Tagesrunde von Karl",
+        "bericht": "Morgenbericht senden"
+      }
+    }
+  },
+  "entity": {
+    "button": {
+      "post": {
+        "name": "Postfach abrufen"
+      },
+      "kalender": {
+        "name": "Kalender abgleichen"
+      },
+      "angebote": {
+        "name": "Angebote lesen"
+      },
+      "ausfluege": {
+        "name": "Ausflugsideen suchen"
+      },
+      "runde": {
+        "name": "Tagesrunde von Karl"
+      },
+      "bericht": {
+        "name": "Morgenbericht senden"
+      }
+    },
+    "calendar": {
+      "familie": {
+        "name": "Familienkalender"
+      }
+    },
+    "sensor": {
+      "essen": {
+        "name": "Essen heute"
+      },
+      "post": {
+        "name": "Wichtige Post"
+      },
+      "tag": {
+        "name": "Tag im Überblick"
+      }
+    },
+    "todo": {
+      "todos": {
+        "name": "To-dos"
+      },
+      "einkauf": {
+        "name": "Einkauf, von Hand ergänzt"
+      }
+    }
+  },
+  "issues": {
+    "zugang": {
+      "title": "Familien Brain: Zugang abgelehnt ({was})",
+      "description": "Der Zugang für {was} wurde abgelehnt. Trag ihn unter Einstellungen, Geräte und Dienste, Familien Brain, Konfigurieren neu ein."
+    }
+  },
+  "services": {
+    "aufgabe_starten": {
+      "name": "Aufgabe starten",
+      "description": "Ruft einen Mitarbeiter des Familien Brain in den Dienst und wartet auf das Ergebnis.",
+      "fields": {
+        "aufgabe": {
+          "name": "Aufgabe",
+          "description": "Was erledigt werden soll."
+        }
+      }
+    }
+  }
+}
