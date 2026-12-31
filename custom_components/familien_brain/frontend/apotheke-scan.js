@@ -120,13 +120,53 @@ async function datumBild(q,w,h,von){const r=wartet;if(!r||r.liestDatum)return;if
 const aus=()=>{lauf++;wartet=null;if($('sc-zwei'))$('sc-zwei').hidden=true;strom?.getTracks().forEach(t=>t.stop());strom=null;ton?.close().catch(()=>{});ton=null;if($('sc-bild')){ruf('');$('sc-bild').hidden=true;$('sc-kam').hidden=false;$('sc-kam').disabled=false;L.forEach(r=>zeile(r))}};
 const pieps=()=>{try{const o=ton.createOscillator(),g=ton.createGain();o.frequency.value=1250;g.gain.value=.12;o.connect(g).connect(ton.destination);o.start();o.stop(ton.currentTime+.09)}catch{}};
 const jpeg=(q,w,h,max)=>new Promise(ok=>{const k=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(q,0,0,c.width,c.height);c.toBlob(ok,'image/jpeg',.85)});
-/* Warum die Kamera nicht startet. Browser geben sie nur über https frei; in Fully Kiosk (Android-WebView mit "wv" in der Kennung) ist sie eine Einstellung der App */
-const ohneKamera=n=>{const u=navigator.userAgent;return(!window.isSecureContext||!navigator.mediaDevices?'Die laufende Kamera geht nur über eine sichere Verbindung. Öffne Home Assistant über eine https-Adresse. Fotos auswählen klappt auch hier.':n==='NotFoundError'?'Hier ist keine Kamera angeschlossen. Nimm Fotos.':n==='NotReadableError'||n==='AbortError'?'Die Kamera ist gerade belegt, zum Beispiel durch eine andere App oder die Bewegungserkennung des Tablets. Schalte sie kurz aus und tippe noch einmal.':/; wv\)/.test(u)||window.fully?'Diese App oder Android sperrt die Kamera. In Fully Kiosk: „Enable Webcam Access“ einschalten, in den Android-Einstellungen die Kamera für die App erlauben und sie neu starten.':'Die Kamera ist hier nicht freigegeben. Erlaube sie für Home Assistant in den Einstellungen des Browsers oder des Geräts. Fotos auswählen klappt auch hier.')+(n?' ('+n+')':'')};
+/* Warum die Kamera nicht startet. In Fully Kiosk (Android-WebView mit "wv" in der Kennung) ist sie eine Einstellung der App */
+const ohneKamera=n=>{const u=navigator.userAgent;return(n==='NotFoundError'?'Hier ist keine Kamera angeschlossen. Nimm Fotos.':n==='NotReadableError'||n==='AbortError'?'Die Kamera ist gerade belegt, zum Beispiel durch eine andere App oder die Bewegungserkennung des Tablets. Schalte sie kurz aus und tippe noch einmal.':/; wv\)/.test(u)||window.fully?'Diese App oder Android sperrt die Kamera. In Fully Kiosk: „Enable Webcam Access“ einschalten, in den Android-Einstellungen die Kamera für die App erlauben und sie neu starten.':'Die Kamera ist hier nicht freigegeben. Erlaube sie für Home Assistant in den Einstellungen des Browsers oder des Geräts. Fotos auswählen klappt auch hier.')+(n?' ('+n+')':'')};
+/* Über http geben Browser die laufende Kamera nicht frei. Dann scannt die App, in der die Seite läuft, mit ihrem eigenen Scanner:
+   die App von Home Assistant (hass.auth.external, Nachrichten bar_code/…) oder Fully Kiosk (fully.scanQrCode). Sonst öffnet sich die Kamera des Geräts für einzelne Fotos.
+   Beide Scanner rufen ihre Antwort im obersten Fenster auf, die App läuft in einem Rahmen darin */
+const oben=window.parent,haApp=()=>{try{const e=oben.document.querySelector('home-assistant')?.hass?.auth?.external;return e?.config?.hasBarCodeScanner&&typeof oben.externalBus==='function'?e:null}catch{return null}};
+const kiosk=()=>{try{const f=window.fully||oben.fully;return typeof f?.scanQrCode==='function'&&typeof f.bind==='function'?f:null}catch{return null}};
+const weg=()=>navigator.mediaDevices?.getUserMedia?'live':haApp()?'app':kiosk()?'kiosk':'foto';
+/* Fully nennt die Art des Codes nicht */
+const artVon=t=>/^-\d{7,8}$/.test(t)?'Code39':/^\d{13}$/.test(t)?'EAN13':'DataMatrix';
+let scanEnde=null;
+function treffer(text,format){
+ const k=lesen(text,format?String(format).replace('_',' '):artVon(String(text||'')));if(!k)return{was:'fremd',text:'Dieser Code enthält keine Arzneimittelnummer'};
+ const was=dazu(k,null);if(was!=='da')pieps();const m=L.find(r=>r.codes.includes(k.code));
+ return{was,text:was==='da'?'Schon in der Liste':was==='ergaenzt'?'Haltbarkeit ergänzt':m?.name?m.name+' erfasst':'Erfasst'}}
+const fertigText=n=>melde(n?(n===1?'Eine Packung erfasst.':n+' Packungen erfasst.')+(L.some(r=>!r.exp)?' Fehlt ein Verfalldatum, tippe bei der Packung auf „Datum fotografieren“ oder trag es ein.':''):'');
+function appScan(e){
+ scanEnde?.();const vorher=oben.externalBus,ios=!!oben.webkit?.messageHandlers?.externalBus;let n=0;
+ const frage={type:'bar_code/scan',payload:{title:'Packungen scannen',description:'Halte eine Packung nach der anderen in den Rahmen. Im kleinen quadratischen Code steckt meist auch das Datum.',alternative_option_label:'Fertig'}};
+ const mein=m=>{
+  if(!scanEnde||m?.type!=='command'||m.id!==frage.id||!/^bar_code\/(scan_result|aborted)$/.test(m.command))return vorher(m);
+  e.fireMessage({id:m.id,type:'result',success:true,result:null});
+  if(m.command==='bar_code/aborted')return scanEnde(true);
+  const x=treffer(m.payload?.rawValue,m.payload?.format);if(x.was==='neu')n++;if(x.was==='neu'||x.was==='ergaenzt'){/* Unter Android wäre das ein Fenster, das man jedes Mal wegtippen muss */if(ios)e.fireMessage({type:'bar_code/notify',payload:{message:x.text+'. Nächste Packung'}})}};
+ scanEnde=zu=>{scanEnde=null;if(oben.externalBus===mein)oben.externalBus=vorher;if(!zu)e.fireMessage({type:'bar_code/close'});fertigText(n)};
+ oben.externalBus=mein;melde('');e.fireMessage(frage)}
+function kioskScan(f){
+ scanEnde?.();let n=0,bewegung=false;
+ /* Die Bewegungserkennung von Fully belegt die Kamera. Sie läuft nach dem Scannen weiter */
+ try{bewegung=!!f.isMotionDetectionRunning();if(bewegung)f.stopMotionDetection()}catch{}
+ const los=t=>{melde(t);try{f.scanQrCode(t,'',seite==='user'?1:0,60,true,true)}catch(e){console.error(e);scanEnde?.();melde('Der Scanner von Fully Kiosk startet nicht. Schalte dort „Enable QR Code Scanner“ ein.')}};
+ const zu=()=>{scanEnde?.()};
+ oben.familienBrainScan=(was,text)=>{if(!scanEnde)return;if(was!=='code')return zu();if(!$('dlg').open)return zu();const x=treffer(text);if(x.was==='neu')n++;melde(x.text);setTimeout(()=>{if(scanEnde&&$('dlg').open)los(x.text+'. Nächste Packung')},700)};
+ scanEnde=()=>{scanEnde=null;oben.familienBrainScan=null;removeEventListener('pagehide',zu);if(bewegung)try{f.startMotionDetection()}catch{}fertigText(n)};
+ addEventListener('pagehide',zu);
+ f.bind('onQrScanSuccess','window.familienBrainScan&&familienBrainScan("code","$code");');f.bind('onQrScanCancelled','window.familienBrainScan&&familienBrainScan("ende");');
+ los('Packung in den Rahmen halten')}
+const seitenKnopf=()=>{if($('sc-seite')){$('sc-seite').hidden=weg()!=='kiosk';$('sc-seite').textContent=seite==='user'?'Rückkamera verwenden':'Frontkamera verwenden'}};
+A.scan_seite=()=>{seite=seite==='user'?'environment':'user';try{localStorage.setItem(SEITE,seite)}catch{}seitenKnopf()};
 /* Gewählte Kamera merkt sich das Gerät: Rückseite, wenn nichts gewählt ist */
 const SEITE='fb_apo_kamera';let seite='environment',danach=null;try{if(localStorage.getItem(SEITE)==='user')seite='user'}catch{}
 A.scan_wechsel=()=>{const w=wartet;seite=seite==='user'?'environment':'user';try{localStorage.setItem(SEITE,seite)}catch{}aus();danach=w;return A.scan_kam($('sc-kam'))};
 A.scan_kam=async b=>{
- b.disabled=true;melde('Kamera startet …');try{ton=new(window.AudioContext||window.webkitAudioContext)()}catch{}
+ const w=weg();if(w==='foto')return $('sc-einzel').click();
+ try{ton?.close().catch(()=>{});ton=new(window.AudioContext||window.webkitAudioContext)()}catch{}
+ if(w==='app')return appScan(haApp());if(w==='kiosk')return kioskScan(kiosk());
+ b.disabled=true;melde('Kamera startet …');
  try{sessionStorage.setItem(KEY,Date.now())}catch{}
  /* Belegt: bis zu 45 Sekunden weiter versuchen. Home Assistant pausiert am Küchentablet die Bewegungserkennung mit etwas Verzögerung */
  let s;try{for(let bis=Date.now()+45000;;)try{s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:seite},width:{ideal:1920},height:{ideal:1080}},audio:false});break}
@@ -168,27 +208,28 @@ FB.change.scan_dfoto=el=>einzeln(el,datumLesen);
 FB.change.scan_ffoto=el=>einzeln(el,(r,j)=>{r.foto=j;ablesen(r)});
 
 /* Viele Fotos auf einmal. Ein Foto ohne Code gehört als Datumsfoto zur einzelnen Packung davor */
+let vor=null;
 FB.change.scan_fotos=async el=>{
- const F=[...el.files].slice(0,60);el.value='';if(!F.length)return;el.disabled=true;let neu=0,leer=0,vor=null;
+ const F=[...el.files].slice(0,60);el.value='';if(!F.length)return;el.disabled=true;let neu=0,leer=0,datum=0;if(el.multiple||!L.includes(vor))vor=null;
  try{melde('Leser wird geladen …');await leser();
   for(let i=0;i<F.length&&el.isConnected;i++){melde('Lese Foto '+(i+1)+' von '+F.length+' …');
    try{const b=await createImageBitmap(F[i]),k=Math.min(1,4000/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(b,0,0,c.width,c.height);b.close();
-    const l=await codes(g.getImageData(0,0,c.width,c.height),20);const bild=await jpeg(c,c.width,c.height,2000);if(!l.length){if(vor&&!vor.exp){datumLesen(vor,bild);vor=null}else leer++}else{let z=0;for(const x of l)if(dazu(x,bild)==='neu'){neu++;z++}vor=l.length===1?L.find(r=>r.codes.includes(l[0].code)):null}c.width=0}
+    const l=await codes(g.getImageData(0,0,c.width,c.height),20);const bild=await jpeg(c,c.width,c.height,2000);if(!l.length){if(vor&&!vor.exp){if(FB.sample&&FB.limits?.images){datumLesen(vor,bild);datum++}else leer++;vor=null}else leer++}else{let z=0;for(const x of l)if(dazu(x,bild)==='neu'){neu++;z++}vor=l.length===1?L.find(r=>r.codes.includes(l[0].code)):null}c.width=0}
    catch(e){console.error(e);leer++}
    await new Promise(r=>setTimeout(r))}
-  melde([neu===1?'Eine neue Packung erfasst':neu+' neue Packungen erfasst',leer?(leer===1?'Auf einem Foto war':'Auf '+leer+' Fotos war')+' kein Code lesbar, geh näher heran oder nimm mehr Licht':''].filter(Boolean).join('. ')+'.');
+  melde([neu===1?'Eine neue Packung erfasst'+(!el.multiple&&vor&&!vor.exp?'. Fotografiere jetzt das Verfalldatum':''):!neu&&datum?'Das Datum wird gelesen':neu+' neue Packungen erfasst',leer?(leer===1?'Auf einem Foto war':'Auf '+leer+' Fotos war')+' kein Code lesbar, geh näher heran oder nimm mehr Licht':''].filter(Boolean).join('. ')+'.');
  }catch(e){console.error(e);melde(LEER)}
  el.disabled=false};
 
 /* Dialog */
-A.scan_auf=()=>{FB.dialog(`<div class="sc-kopf"><h2>Packungen scannen</h2><button data-act="close">Schließen</button></div>
+A.scan_auf=()=>{const w=weg();vor=null;FB.dialog(`<div class="sc-kopf"><h2>Packungen scannen</h2><button data-act="close">Schließen</button></div>
  <div class="sc-bild" id="sc-bild" hidden><video id="sc-video" playsinline muted autoplay></video><button class="sc-licht" id="sc-licht" data-act="scan_licht" aria-pressed="false" hidden>Licht an</button><button class="sc-licht sc-wechsel" id="sc-wechsel" data-act="scan_wechsel" hidden>Kamera wechseln</button><div class="sc-ruf" id="sc-ruf" aria-live="polite"></div></div>
  <div class="sc-zwei" id="sc-zwei" hidden><button class="go" data-act="scan_ausloesen">Auslösen</button><button data-act="scan_ohne">Ohne Datum weiter</button></div>
- <div class="sc-start"><button class="go" id="sc-kam" data-act="scan_kam">Kamera starten</button><label class="ap-pick" for="sc-fotos"><span>Mehrere Fotos auswählen</span><input id="sc-fotos" type="file" accept="image/*" multiple data-act="scan_fotos"></label><p id="sc-msg" class="soft" role="status"></p></div>
- <div class="sc-liste"><div id="sc-hilfe"><p><b>Erst den Barcode, dann das Verfalldatum.</b> Pia sucht das Produkt zur Nummer selbst heraus. Danach zeigst du ihr das Datum, sie löst aus, sobald das Bild ruhig ist. Steckt das Datum schon im kleinen quadratischen Code, entfällt der zweite Schritt.</p><p class="soft gap">Die laufende Kamera braucht eine https-Adresse. Ohne sie fotografierst du je Packung erst den Barcode, dann das Datum, und wählst hier alle Fotos in dieser Reihenfolge aus.</p><p class="soft gap">Kennt Pia eine Nummer einmal, erkennt sie die Packung beim nächsten Mal sofort.</p></div><ul id="sc-reihen"></ul></div>
+ <div class="sc-start"><button class="go" id="sc-kam" data-act="scan_kam">${w==='foto'?'Packung fotografieren':'Kamera starten'}</button><button id="sc-seite" data-act="scan_seite" hidden></button><input id="sc-einzel" type="file" accept="image/*" capture="environment" data-act="scan_fotos" aria-label="Packung fotografieren" hidden><label class="ap-pick" for="sc-fotos"><span>Mehrere Fotos auswählen</span><input id="sc-fotos" type="file" accept="image/*" multiple data-act="scan_fotos"></label><p id="sc-msg" class="soft" role="status"></p></div>
+ <div class="sc-liste"><div id="sc-hilfe"><p><b>Erst den Barcode, dann das Verfalldatum.</b> Pia sucht das Produkt zur Nummer selbst heraus.${w==='live'?' Danach zeigst du ihr das Datum, sie löst aus, sobald das Bild ruhig ist.':''} Steckt das Datum schon im kleinen quadratischen Code, entfällt der zweite Schritt.</p><p class="soft gap">${w==='foto'?'Der Browser gibt die laufende Kamera nur über https frei. Hier fotografierst du je Packung erst den Barcode, dann das Datum. In der App von Home Assistant scannst du auch ohne https.':w==='live'?'Du kannst auch Fotos auswählen: je Packung erst den Barcode, dann das Datum.':'Fehlt danach ein Verfalldatum, fotografierst du es bei der Packung.'}</p><p class="soft gap">Kennt Pia eine Nummer einmal, erkennt sie die Packung beim nächsten Mal sofort.</p></div><ul id="sc-reihen"></ul></div>
  <div class="sc-fuss" id="sc-fuss" hidden><button class="go" id="sc-ein" data-act="scan_ein">Einräumen</button></div>`,'sc');
- [...L].reverse().forEach(r=>zeile(r,true));fuss();leser().catch(()=>{})};
-$('dlg').addEventListener('close',()=>{if(strom)aus();FB.draw()});
+ [...L].reverse().forEach(r=>zeile(r,true));fuss();seitenKnopf();if(w==='live'||w==='foto')leser().catch(()=>{})};
+$('dlg').addEventListener('close',()=>{scanEnde?.();if(strom)aus();FB.draw()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&strom)aus()});
 FB.change.scan_feld=f=>{const r=finde(f);if(!r)return;const k=f.dataset.k;r[k]=f.value.trim();if(k==='exp'){const d=AP.datum(r.exp);r.expFoto=false;if(d)r.exp=f.value=AP.zeigDatum(d);r.datumText=d===null?'Datum bitte als Monat und Jahr, zum Beispiel 0628':'';if(wartet===r&&d)warte(null)}else{r.fehler='';if(k==='name')r.quelle=''}zeile(r);merk();fuss()};
 A.scan_weg=b=>{if(wartet?.id===b.dataset.id)warte(null);L=L.filter(r=>r.id!==b.dataset.id);schlange=schlange.filter(r=>r.id!==b.dataset.id);$(b.dataset.id)?.remove();merk();fuss()};
@@ -207,5 +248,5 @@ A.scan_ein=async()=>{
  if(L.length)melde(t);else{FB.close();FB.toast(t,async()=>{for(const x of u.reverse())await x()})}
 };
 /* Lädt die Seite nach der ersten Freigabe neu, öffnet sich der Dialog wieder */
-FB.scan={lesen,offen:()=>L.length,first(){let t=0;try{t=+sessionStorage.getItem(KEY);sessionStorage.removeItem(KEY)}catch{}if(Date.now()-t<60000&&location.hash==='#apotheke'){A.scan_auf();melde('Tippe noch einmal auf „Kamera starten“.')}}};
+FB.scan={lesen,weg,offen:()=>L.length,first(){let t=0;try{t=+sessionStorage.getItem(KEY);sessionStorage.removeItem(KEY)}catch{}if(Date.now()-t<60000&&location.hash==='#apotheke'){A.scan_auf();melde('Tippe noch einmal auf „Kamera starten“.')}}};
 }

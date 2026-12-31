@@ -54,7 +54,8 @@ Der Zugang gilt für alle Benutzer. Setz dafür am besten ein Monatslimit beim A
 
 ## Gut zu wissen
 
-- **Kamera und Mikrofon** geben Browser nur über HTTPS frei. Öffnest du Home Assistant über `http://`, gehen Live-Scan und Diktieren nicht; Fotos über den Dateiknopf gehen trotzdem.
+- **Kamera ohne HTTPS:** Browser geben die laufende Kamera nur über HTTPS frei. Öffnest du Home Assistant zu Hause über `http://`, scannt die Hausapotheke deshalb anders: in der App von Home Assistant (iPhone, iPad, Android) mit deren Barcode-Scanner, in Fully Kiosk mit dem Scanner von Fully (PLUS, dort „Enable JavaScript Interface“ und „Enable QR Code Scanner“ einschalten). In jedem anderen Browser öffnet der Knopf die Kamera für einzelne Fotos.
+- **Mikrofon:** Diktieren braucht weiterhin HTTPS.
 - **Angebote:** Penny, Aldi Nord und Kaufland werden von der Angebotsseite gelesen, bei anderen Ketten sucht die KI im Netz und findet meist nicht alles. EDEKA und Rossmann lassen automatische Abrufe nicht zu. Dort lädst du den Prospekt als PDF hoch oder fotografierst ihn. Ändert ein Laden seine Seite, kann das Lesen ausfallen, bis es angepasst ist.
 - **Kosten:** Automatisch fragen Postfach (nur bei neuen Mails), Ausflüge, Angebote und Tagesrunde die KI. Das zählt zum Guthaben beim Anbieter. Wer sparen will, leert die Zeit dafür oder wählt ein kleineres Modell.
 
