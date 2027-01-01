@@ -69,7 +69,22 @@ const assets={upload:async b=>sende('bild',b)};
 const downloads={async save({filename,data}){const f=new File([data],filename,{type:/\.pdf$/i.test(filename)?'application/pdf':data?.type||'application/octet-stream'});
  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]}))try{return await navigator.share({files:[f]})}catch(e){if(e?.name==='AbortError')throw{code:'declined'}}
  const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}};
+/* Spracherkennung aus einem Sprachassistenten von Home Assistant, nur der Schritt Sprache zu Text. null, wenn keiner Deutsch versteht.
+   Speech-to-Phrase kennt nur feste Sätze und taugt nicht zum Diktieren */
+const hoeren=async()=>{
+ const r=await V().sendMessagePromise({type:'assist_pipeline/pipeline/list'}),alle=(r.pipelines||[]).filter(p=>p.stt_engine&&!/phrase/i.test(p.stt_engine)&&/^de/i.test(p.stt_language||p.language||'')),p=alle.find(p=>p.id===r.preferred_pipeline)||alle[0];
+ return p?{start:(rate,{text,fehler:schief})=>new Promise((ok,nein)=>{
+  const v=V(),s=v.socket;let nr=null,ab=null,fertig=false;
+  const schluss=(f,x)=>{if(fertig)return;fertig=true;v.removeEventListener('disconnected',weg);f?.(x)},weg=()=>{schluss(schief,'verbindung');nein({code:'verbindung'})};
+  /* Das erste Byte sagt Home Assistant, zu welcher Aufnahme der Ton gehört; ein leeres Paket beendet sie */
+  const paket=t=>{if(fertig||nr===null||s.readyState!==1)return;const b=new Uint8Array(1+(t?.byteLength||0));b[0]=nr;if(t)b.set(new Uint8Array(t),1);s.send(b)};
+  v.addEventListener('disconnected',weg);
+  v.subscribeMessage(e=>{
+   if(e.type==='run-start'){nr=e.data.runner_data.stt_binary_handler_id;ok({sende:paket,ende:()=>paket(),ab:()=>{schluss();ab?.().catch?.(()=>{})}})}
+   else if(e.type==='stt-end')schluss(text,String(e.data.stt_output?.text||'').trim());
+   else if(e.type==='error'){schluss(schief,e.data.code);nein({code:e.data.code})}
+  },{type:'assist_pipeline/run',start_stage:'stt',end_stage:'stt',pipeline:p.id,input:{sample_rate:Math.round(rate),no_vad:true},timeout:90},{resubscribe:false}).then(f=>{ab=f;if(fertig)f().catch?.(()=>{})},e=>{schluss();nein(e)})})}:null};
 const teile={db,assets,comments,downloads,sample:info.ki?sample:null};
-window.claude={info,use:async n=>teile[n]??null,aufgabe,termin:x=>ruf('termin',x),menue:()=>wirt.menue(),start:()=>wirt.start(),blob:id=>'/api/familien_brain/bild/'+encodeURIComponent(id)+'?t='+encodeURIComponent(wirt.info?.schluessel||'')};
+window.claude={info,hoeren,use:async n=>teile[n]??null,aufgabe,termin:x=>ruf('termin',x),menue:()=>wirt.menue(),start:()=>wirt.start(),blob:id=>'/api/familien_brain/bild/'+encodeURIComponent(id)+'?t='+encodeURIComponent(wirt.info?.schluessel||'')};
 }
 }

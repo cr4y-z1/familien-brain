@@ -67,7 +67,7 @@ Der Zugang gilt für alle Benutzer. Setz dafür am besten ein Monatslimit beim A
 ## Gut zu wissen
 
 - **Kamera ohne HTTPS:** Browser geben die laufende Kamera nur über HTTPS frei. Öffnest du Home Assistant zu Hause über `http://`, scannt die Hausapotheke deshalb anders: in der App von Home Assistant (iPhone, iPad, Android) mit deren Barcode-Scanner, in Fully Kiosk mit dem Scanner von Fully (PLUS, dort „Enable JavaScript Interface“ und „Enable QR Code Scanner“ einschalten). In jedem anderen Browser öffnet der Knopf die Kamera für einzelne Fotos.
-- **Mikrofon:** Diktieren braucht weiterhin HTTPS.
+- **Mikrofon:** Ein Tipp auf das Mikrofon im Eingabefeld genügt, wenn Home Assistant über HTTPS geöffnet ist, zum Beispiel über Home Assistant Cloud. Auf dem iPhone und in den meisten Browsern schreibt deren eigene Spracherkennung mit. Wo es keine gibt, etwa in Fully Kiosk, nimmt das Familien Brain auf und lässt den Ton von Home Assistant in Text umwandeln. Dafür braucht es unter Einstellungen, Sprachassistenten einen Assistenten mit deutscher Spracherkennung (Home Assistant Cloud oder Whisper, nicht Speech-to-Phrase), in Fully zusätzlich den Mikrofonzugriff in den Web-Einstellungen. Über `http://` sperren Browser das Mikrofon, dann bleibt nur die Taste auf der Bildschirmtastatur.
 - **Angebote und Ausflüge:** Das Familien Brain sucht beides nicht selbst. Ohne GitHub-Repository bleiben Rudis Seiten leer, und Willi kennt nur die Ideen für zu Hause und eure eigenen.
 - **Kosten:** Automatisch fragen nur das Postfach (bei neuen Mails) und die Tagesrunde die KI. Der Abruf von Angeboten und Ausflugsideen kostet nichts. Das zählt zum Guthaben beim Anbieter. Wer sparen will, leert die Zeit dafür oder wählt ein kleineres Modell.
 

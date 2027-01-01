@@ -1,22 +1,22 @@
 /* Spracheingabe. Knopf: <button type="button" data-act="sprich" data-feld="id des Eingabefelds">, FB.gesagt[id]=async()=>{} läuft, sobald ausgeredet ist.
-   Zwei Wege, je nach Gerät: die Spracheingabe des Browsers (nur über https), sonst das Mikrofon der Bildschirmtastatur. */
+   Drei Wege, je nach Gerät: die Spracheingabe des Browsers, sonst die Spracherkennung von Home Assistant (Aufnahme hier, Text von dort).
+   Beides gibt es nur über https. Über http bleibt das Mikrofon der Bildschirmtastatur. */
 {
 const FB=window.FB,$=FB.$,A=FB.act;
 const Browser=window.isSecureContext&&(window.SpeechRecognition||window.webkitSpeechRecognition),finger=matchMedia('(pointer:coarse)').matches;
-/* In der Home-Assistant-App auf iPhone und iPad gibt es keine Browser-Spracheingabe. Sie nennt anders als Safari kein „Safari/“ in ihrer Kennung */
-const UA=navigator.userAgent,iApp=(/iPhone|iPad|iPod/.test(UA)||/Macintosh/.test(UA)&&navigator.maxTouchPoints>1)&&!/Safari\//.test(UA);
-let claude=null,taste=iApp,lauf=null;
+let claude=null,taste=false,ha=null,lauf=null;
+const mikro=window.isSecureContext&&!!navigator.mediaDevices?.getUserMedia&&!!window.AudioWorkletNode;
 const merke={get:()=>{try{return Number(localStorage.fb_sprache)||0}catch{return 0}},set:n=>{try{localStorage.fb_sprache=n}catch{}}};
 const knoepfe=()=>document.querySelectorAll('[data-act=sprich]');
-const zeigen=()=>{const geht=claude||Browser&&!taste||finger;knoepfe().forEach(b=>{const an=lauf?.knopf===b;b.hidden=!geht;b.setAttribute('aria-pressed',an);b.setAttribute('aria-label',an?'Aufnahme beenden':'Sprechen')})};
-const TASTATUR='Tippe auf der Tastatur auf das Mikrofon und sprich.';
-const WARUM={still:'Ich habe nichts gehört. Tippe noch einmal und sprich dann.',nein:'Das Mikrofon ist nicht freigegeben. Erlaube es für diese Seite oder schreib deinen Text.',belegt:'Das Mikrofon ist gerade belegt oder nicht gefunden. Versuch es gleich noch einmal.',weg:'Die Spracheingabe war gerade nicht erreichbar. Tippe noch einmal auf das Mikrofon.'};
+const zeigen=()=>{const geht=claude||Browser&&!taste||ha||finger;knoepfe().forEach(b=>{const an=lauf?.knopf===b;b.hidden=!geht;b.setAttribute('aria-pressed',an);b.setAttribute('aria-label',an?'Aufnahme beenden':'Sprechen')})};
+const TASTATUR=(window.isSecureContext?'':'Ohne https ist das Mikrofon hier gesperrt. ')+'Tippe auf der Tastatur auf das Mikrofon und sprich.';
+const WARUM={still:'Ich habe nichts gehört. Tippe noch einmal und sprich dann.',nein:window.fully||window.parent?.fully?'Fully gibt das Mikrofon nicht frei. Schalte dort in den Web-Einstellungen den Mikrofonzugriff ein.':'Das Mikrofon ist nicht freigegeben. Erlaube es für diese Seite oder schreib deinen Text.',belegt:'Das Mikrofon ist gerade belegt oder nicht gefunden. Versuch es gleich noch einmal.',weg:'Die Spracheingabe war gerade nicht erreichbar. Tippe noch einmal auf das Mikrofon.'};
 
 function schreib(l){l.feld.value=(l.vorher+(l.vorher&&l.fest+l.teil?' ':'')+(l.fest+l.teil).trim()).slice(0,l.feld.maxLength>0?l.feld.maxLength:4000);l.feld.scrollTop=l.feld.scrollHeight;l.feld.dispatchEvent(new Event('input',{bubbles:true}))}
 /* Anhalten. Manche Geräte melden das Ende nie, dann beendet die Seite selbst, damit der Knopf nicht hängen bleibt */
-function halt(l){if(l.stopp)return;l.stopp=setTimeout(()=>ende(l,''),l.art==='claude'?4000:1500);try{l.halt()}catch{}}
+function halt(l){if(l.stopp)return;l.stopp=setTimeout(()=>ende(l,''),l.art==='ha'?20000:l.art==='claude'?4000:1500);try{l.halt()}catch{}}
 /* Nach einer Pause ist ausgeredet, damit niemand mit vollen Händen tippen muss */
-function warte(l){clearTimeout(l.uhr);l.uhr=setTimeout(()=>lauf===l&&halt(l),(l.fest+l.teil).trim()?3500:12000)}
+function warte(l){clearTimeout(l.uhr);l.uhr=setTimeout(()=>lauf===l&&halt(l),l.gehoert?2500:(l.fest+l.teil).trim()?3500:12000)}
 function ende(l,warum){
  if(lauf!==l)return;clearTimeout(l.uhr);clearTimeout(l.stopp);l.ab.forEach(f=>f());lauf=null;l.feld.placeholder=l.platz;zeigen();
  const text=(l.fest+l.teil).trim();if(text)schreib(l);
@@ -42,16 +42,37 @@ function mitBrowser(l){
  r.onresult=e=>{l.teil=fuegen([...e.results].map(x=>x[0].transcript));merke.set(0);schreib(l);warte(l)};
  r.onerror=e=>{fehler=e.error};
  /* In manchen Apps lehnt der Browser immer ab, deshalb gilt erst die zweite Ablehnung */
- r.onend=()=>{if(/not-allowed/.test(fehler)){const n=merke.get()+1;merke.set(n);/* Sofort abgelehnt heißt: Es kam gar keine Frage */if(n>1||finger&&Date.now()-start<400)taste=true;return ende(l,finger?'taste':'nein')}
+ r.onend=()=>{if(/not-allowed/.test(fehler)){/* Sofort abgelehnt heißt: Es kam gar keine Frage */const n=merke.get()+(fehler==='service-not-allowed'||finger&&Date.now()-start<400?2:1);merke.set(n);if(n>1)taste=true;
+   if(taste&&ha&&lauf===l){l.ab.forEach(f=>f());return mitHA(l)}return ende(l,finger?'taste':'nein')}
   ende(l,{'audio-capture':'belegt','no-speech':'still',aborted:'selbst',network:'weg','language-not-supported':'weg'}[fehler]||'')};
  try{r.start()}catch{ende(l,'weg')}}
+
+/* Aufnehmen und an die Spracherkennung von Home Assistant schicken. Der Text kommt erst am Ende, deshalb erkennt die Lautstärke die Pause */
+async function mitHA(l){
+ l.art='ha';l.ab=[];let strom,ton,d,zu=false,grund=.02;const puffer=[];
+ l.halt=()=>{if(zu)return;zu=true;strom?.getTracks().forEach(t=>t.stop());l.feld.placeholder='Einen Moment …';d?d.ende():strom||ende(l,'still')};
+ l.ab.push(()=>{zu=true;strom?.getTracks().forEach(t=>t.stop());ton?.close().catch(()=>{});d?.ab()});
+ const aus=()=>{if(lauf===l)return false;strom?.getTracks().forEach(t=>t.stop());ton?.close().catch(()=>{});d?.ab();return true};
+ try{
+  /* Noch im Fingertipp anlegen, sonst bleibt der Ton auf dem iPhone stumm */
+  ton=new AudioContext();ton.resume().catch(()=>{});
+  strom=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});if(aus())return;
+  await ton.audioWorklet.addModule('aufnahme.js');if(aus())return;
+  const k=new AudioWorkletNode(ton,'aufnahme',{numberOfOutputs:0,channelCount:1,channelCountMode:'explicit'});
+  k.port.onmessage=({data:{ton:t,laut}})=>{if(zu||lauf!==l)return;d?d.sende(t):puffer.push(t);
+   const spricht=laut>Math.max(.006,grund*3);grund=Math.min(laut,grund*1.01+1e-5);if(spricht){l.gehoert=true;warte(l)}};
+  ton.createMediaStreamSource(strom).connect(k);l.feld.placeholder='Ich höre zu …';warte(l);
+  const lang=setTimeout(()=>lauf===l&&halt(l),60000);l.ab.push(()=>clearTimeout(lang));
+  const x=await ha.start(ton.sampleRate,{text:t=>{l.fest=t;ende(l,'')},fehler:c=>ende(l,c==='stt-no-text-recognized'?'still':'weg')});
+  d=x;if(aus())return;puffer.splice(0).forEach(t=>d.sende(t));if(zu)d.ende();
+ }catch(e){ende(l,{NotAllowedError:'nein',NotFoundError:'belegt',NotReadableError:'belegt',AbortError:'belegt'}[e?.name]||'weg')}}
 
 A.sprich=b=>{
  if(lauf){const l=lauf;if(l.knopf===b)return halt(l);halt(l)}
  const feld=$(b.dataset.feld);if(!feld||feld.disabled||lauf)return;
- if(!claude&&(!Browser||taste)){feld.focus();return FB.toast(TASTATUR)}
+ if(!claude&&!ha&&(!Browser||taste)){feld.focus();return FB.toast(TASTATUR)}
  lauf={knopf:b,feld,platz:feld.placeholder,vorher:feld.value.trim(),fest:'',teil:'',ab:[],uhr:0,halt(){}};feld.placeholder='Einen Moment …';zeigen();
- claude?mitClaude(lauf):mitBrowser(lauf)};
+ claude?mitClaude(lauf):Browser&&!taste?mitBrowser(lauf):mitHA(lauf)};
 
 /* Absenden während der Aufnahme beendet sie zuerst, danach geht der Text von selbst weiter. Wer selbst tippt, übernimmt */
 const erst=e=>{if(lauf&&e.target.contains(lauf.feld)){e.preventDefault();e.stopPropagation();halt(lauf)}};
@@ -102,7 +123,7 @@ FB.gesprochen=(s,o={})=>{
  r=r.trim().replace(/[.!?]+$/,'');return teil&&!hatZeit?r+' '+teil:r};
 
 FB.spracheStart=async()=>{
- taste=iApp||merke.get()>1;zeigen();const nimm=n=>Promise.resolve(window.claude?.use?.(n)).catch(()=>null);
+ taste=merke.get()>1;zeigen();if(mikro)window.claude?.hoeren?.().then(h=>{ha=h;zeigen()}).catch(()=>{});const nimm=n=>Promise.resolve(window.claude?.use?.(n)).catch(()=>null);
  nimm('dictation').then(d=>{claude=d||null;zeigen()});
  const p=await nimm('permissions');try{if(p&&await p.state('speech')==='unavailable'){taste=true;zeigen()}}catch{}};
 }
