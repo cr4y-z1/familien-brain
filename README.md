@@ -38,11 +38,23 @@ Bei der Einrichtung wählst du die KI. Alles andere steht danach unter **Konfigu
 - **Apple-Kalender direkt verbinden:** nur ohne Kalender in Home Assistant. Sobald es dort welche gibt, gelten diese. Du brauchst die Apple-ID und ein [app-spezifisches Passwort](https://support.apple.com/de-de/102654). Du wählst, welche Kalender gelesen werden und in welchen die App schreibt. Fremde Einträge ändert sie nie. Andere CalDAV-Dienste gehen über die Adresse.
 - **Postfach:** IMAP über SSL. Es wird nur gelesen, nichts gelöscht, verschoben oder gesendet.
 - **Morgenbericht und Wetter:** Geräte mit der Home-Assistant-App und eine Wetter-Entität. Antippen öffnet nur die App, auf Wunsch gleich das Familien Brain.
-- **Läden für die Angebote:** Bei Kaufland gehört die Filialnummer dazu.
+- **Rudi und Willi (GitHub):** das Repository, aus dem Angebote, Läden und Ausflugsideen kommen, siehe unten.
 - **Feste Zeiten:** Wann die Mitarbeiter von selbst arbeiten. Leer heißt: nur auf Zuruf. Kalender aus Home Assistant brauchen keine festen Zeiten, sie werden laufend gelesen.
 - **Daten übernehmen oder sichern:** ZIP-Datei mit allen Einträgen und Fotos.
 
 Willst du Daten übernehmen, mach das zuerst und verbinde Kalender und Postfach danach. Lade die Seite in der Seitenleiste neu, nachdem du etwas geändert hast.
+
+## Angebote und Ausflugsideen aus GitHub
+
+Einmal am Tag, ab Werk um 4:50 Uhr, holt das Familien Brain zwei Dateien aus einem GitHub-Repository: `angebote.json` für Rudi und `ausfluege.json` für Willi. Dafür braucht es keine KI. Wie die Dateien aussehen, steht in [AUSTAUSCH.md](AUSTAUSCH.md). Den Vergleich mit dem Einkaufszettel rechnet weiter Home Assistant.
+
+Nimm dafür ein eigenes, privates Repository. Dieses hier mit dem Code muss öffentlich bleiben, denn [HACS kann keine privaten Repositories](https://hacs.xyz/faq/private_repositories/).
+
+1. Auf GitHub ein neues Repository anlegen, **Private**.
+2. Unter [Fine-grained personal access tokens](https://github.com/settings/personal-access-tokens/new) einen Schlüssel erzeugen: bei **Repository access** „Only select repositories“ und nur dieses Repository, bei **Permissions** nur **Contents: Read-only**. Ein Ablaufdatum wählen.
+3. In Home Assistant unter **Konfigurieren → Rudi und Willi (GitHub)** Repository und Schlüssel eintragen. Der erste Abruf läuft sofort.
+
+Läuft der Schlüssel ab, meldet Home Assistant das unter **Reparaturen**. Kommt eine Datei nicht an, bleibt der alte Stand.
 
 ## KI-Zugang
 
@@ -56,8 +68,8 @@ Der Zugang gilt für alle Benutzer. Setz dafür am besten ein Monatslimit beim A
 
 - **Kamera ohne HTTPS:** Browser geben die laufende Kamera nur über HTTPS frei. Öffnest du Home Assistant zu Hause über `http://`, scannt die Hausapotheke deshalb anders: in der App von Home Assistant (iPhone, iPad, Android) mit deren Barcode-Scanner, in Fully Kiosk mit dem Scanner von Fully (PLUS, dort „Enable JavaScript Interface“ und „Enable QR Code Scanner“ einschalten). In jedem anderen Browser öffnet der Knopf die Kamera für einzelne Fotos.
 - **Mikrofon:** Diktieren braucht weiterhin HTTPS.
-- **Angebote:** Penny, Aldi Nord und Kaufland werden von der Angebotsseite gelesen, bei anderen Ketten sucht die KI im Netz und findet meist nicht alles. EDEKA und Rossmann lassen automatische Abrufe nicht zu. Dort lädst du den Prospekt als PDF hoch oder fotografierst ihn. Ändert ein Laden seine Seite, kann das Lesen ausfallen, bis es angepasst ist.
-- **Kosten:** Automatisch fragen Postfach (nur bei neuen Mails), Ausflüge, Angebote und Tagesrunde die KI. Das zählt zum Guthaben beim Anbieter. Wer sparen will, leert die Zeit dafür oder wählt ein kleineres Modell.
+- **Angebote und Ausflüge:** Das Familien Brain sucht beides nicht selbst. Ohne GitHub-Repository bleiben Rudis Seiten leer, und Willi kennt nur die Ideen für zu Hause und eure eigenen.
+- **Kosten:** Automatisch fragen nur das Postfach (bei neuen Mails) und die Tagesrunde die KI. Der Abruf von Angeboten und Ausflugsideen kostet nichts. Das zählt zum Guthaben beim Anbieter. Wer sparen will, leert die Zeit dafür oder wählt ein kleineres Modell.
 
 ## Für Automationen
 
@@ -66,7 +78,7 @@ Die Aktion `familien_brain.aufgabe_starten` startet eine Aufgabe und liefert auf
 ```yaml
 action: familien_brain.aufgabe_starten
 data:
-  aufgabe: post # kalender, post, rezepte, auftraege, angebote, ausfluege, runde, bericht
+  aufgabe: post # kalender, post, rezepte, auftraege, abruf, angebote, ausfluege, runde, bericht
 response_variable: ergebnis
 ```
 
@@ -76,11 +88,11 @@ Dazu gibt es Knöpfe für die Aufgaben, eine To-do-Liste für den Einkauf und Se
 
 Einträge und Fotos liegen auf deinem Home Assistant (`.storage/familien_brain…` und Ordner `familien_brain`) und sind in dessen Backups enthalten. Zugangsdaten speichert Home Assistant wie bei anderen Integrationen in seiner Konfiguration, die Anmeldung bei ChatGPT in `.storage/familien_brain.chatgpt`. Beim Entfernen des Kontos wird sie bei OpenAI widerrufen und hier gelöscht.
 
-Nach außen geht nur, was für die jeweilige Aufgabe nötig ist: Fragen an Karl samt passendem Familienkontext, Fotos, Mailtexte und Rezeptseiten an die gewählte KI, Termine an deinen Kalenderdienst, Abrufe bei Läden und Rezeptseiten. Bei der Suche nach Ausflügen werden Ort und Alter der Kinder genannt, keine Namen. Lehnt bei Claude ein Sicherheitsfilter eine Anfrage ab, beantwortet sie ein anderes Claude-Modell von Anthropic. Alle, die sich an deinem Home Assistant anmelden können, sehen alle Einträge.
+Nach außen geht nur, was für die jeweilige Aufgabe nötig ist: Fragen an Karl samt passendem Familienkontext, Fotos, Mailtexte und Rezeptseiten an die gewählte KI, Termine an deinen Kalenderdienst, Abrufe bei Rezeptseiten und bei GitHub. An GitHub gehen nur der Name des Repositorys und der Zugangsschlüssel, keine Einträge. Lehnt bei Claude ein Sicherheitsfilter eine Anfrage ab, beantwortet sie ein anderes Claude-Modell von Anthropic. Alle, die sich an deinem Home Assistant anmelden können, sehen alle Einträge.
 
 ## Fremde Bestandteile
 
-pdf.js (Apache-2.0), OpenJPEG und JBig2, zxing-wasm (MIT) mit zxing-cpp (Apache-2.0), Schriften Familjen Grotesk und Instrument Sans (SIL OFL 1.1). Die Lizenztexte liegen in `custom_components/familien_brain/lizenzen`.
+zxing-wasm (MIT) mit zxing-cpp (Apache-2.0), Schriften Familjen Grotesk und Instrument Sans (SIL OFL 1.1). Die Lizenztexte liegen in `custom_components/familien_brain/lizenzen`.
 
 Das Projekt gehört zu keinem der genannten Anbieter und Läden.
 

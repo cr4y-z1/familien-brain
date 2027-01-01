@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import timedelta
-import re
 from typing import Any
 
 import voluptuous as vol
@@ -16,9 +15,11 @@ from homeassistant.helpers import entity_registry as er, selector as s
 
 from .aufgaben import lies_zeiten
 from .caldav import START, CalDAV, KalenderFehler
-from .const import CHATGPT, CLAUDE, DOMAIN, KETTEN, LOGGER, MODELL_CLAUDE, OHNE, TAGE, TITEL, ZEITEN
+from .const import CHATGPT, CLAUDE, DOMAIN, LOGGER, MODELL_CLAUDE, OHNE, TITEL, ZEITEN
 from .daten import DatenFehler, lies
+from .github import GitHub, lies_repo
 from .ha_wahl import SCHLUESSEL, auswahl, nimmt_neues, ziel
+from .hilfen import AufgabeFehler
 from .ki import KIFehler, ki_fuer
 from .post import PostFehler, pruefe
 
@@ -134,7 +135,7 @@ class Einstellungen(_KISchritte, OptionsFlow):
 
     async def async_step_init(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Übersicht."""
-        return self.async_show_menu(step_id="init", menu_options=["ki", "ha_kalender", "todo_listen", *(["kalender"] if self.config_entry.options.get("kalender") or not auswahl(self.hass, self.config_entry, "calendar") else []), "post", "bericht", "laeden", "zeiten", "daten"])
+        return self.async_show_menu(step_id="init", menu_options=["ki", "ha_kalender", "todo_listen", *(["kalender"] if self.config_entry.options.get("kalender") or not auswahl(self.hass, self.config_entry, "calendar") else []), "post", "bericht", "github", "zeiten", "daten"])
 
     async def async_step_ki(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
         """KI."""
@@ -253,51 +254,26 @@ class Einstellungen(_KISchritte, OptionsFlow):
             vol.Optional("wetter", description={"suggested_value": alt.get("wetter")}): s.EntitySelector(s.EntitySelectorConfig(domain="weather")),
         }))
 
-    # Läden
-    async def async_step_laeden(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Läden: Übersicht."""
-        return self.async_show_menu(step_id="laeden", menu_options=["laden_neu", "laden_weg"])
-
-    def _laeden(self) -> list[dict[str, Any]]:
-        from .const import LAEDEN  # noqa: PLC0415
-
-        return list(self.config_entry.options.get("laeden") or [{"id": k, "name": KETTEN[k]["kurz"], "kette": k} for k in LAEDEN])
-
-    async def async_step_laden_neu(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Laden hinzufügen."""
-        fehler, l = {}, self._laeden()
+    # Rudi und Willi
+    async def async_step_github(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Repository, aus dem Angebote und Ausflugsideen kommen."""
+        fehler, alt = {}, self.config_entry.options.get("github") or {}
         if x is not None:
-            kette, filiale, url = x["kette"], (x.get("filiale") or "").strip(), (x.get("url") or "").strip()
-            name = (x.get("name") or "").strip() or KETTEN[kette]["kurz"]
-            if url and not url.startswith("https://"):
-                fehler["url"] = "nur_https"
-            elif filiale and kette == "kaufland" and not re.fullmatch(r"DE\d+", filiale):
-                fehler["filiale"] = "filiale"
-            elif kette == "andere" and not x.get("name"):
-                fehler["name"] = "name_fehlt"
+            if x.get("trennen"):
+                return self._speichern("github", None)
+            g = {**alt, "repo": lies_repo(x.get("repo")), "schluessel": (x.get("schluessel") or "").strip() or alt.get("schluessel", "")}
+            if not g["repo"]:
+                fehler["repo"] = "repo"
             else:
-                # Derselbe Laden ohne Filiale wird ergänzt statt doppelt geführt
-                alt = next((y for y in l if y["kette"] == kette and kette != "andere" and (y["name"] == name or not (y.get("filiale") or y.get("url")))), None)
-                kennung = alt["id"] if alt else kette
-                n = 2
-                while not alt and any(y["id"] == kennung for y in l):
-                    kennung, n = f"{kette}_{n}", n + 1
-                neu = {"id": kennung, "name": name[:60], "kette": kette, **({"filiale": filiale[:40]} if filiale else {}), **({"url": url} if url else {})}
-                return self._speichern("laeden", [neu if y is alt else y for y in l] if alt else [*l, neu])
-        return self.async_show_form(step_id="laden_neu", errors=fehler, data_schema=vol.Schema({
-            vol.Required("kette", default=(x or {}).get("kette", "edeka")): _wahl([s.SelectOptionDict(value=k, label=v["kurz"]) for k, v in KETTEN.items()]),
-            vol.Optional("name", description={"suggested_value": (x or {}).get("name")}): TEXT, vol.Optional("filiale", description={"suggested_value": (x or {}).get("filiale")}): TEXT, vol.Optional("url", description={"suggested_value": (x or {}).get("url")}): TEXT,
+                try:
+                    await GitHub(self.hass, g).pruefe()
+                    return self._speichern("github", g)
+                except AufgabeFehler as e:
+                    fehler["base"] = {"zugang": "invalid_auth", "fehlt": "repo_fehlt", "rechte": "rechte"}.get(e.code, "cannot_connect")
+        return self.async_show_form(step_id="github", errors=fehler, data_schema=vol.Schema({
+            vol.Optional("repo", description={"suggested_value": (x or alt).get("repo")}): TEXT, vol.Optional("schluessel"): GEHEIM,
+            **({vol.Optional("trennen", default=False): s.BooleanSelector()} if alt else {}),
         }))
-
-    async def async_step_laden_weg(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Läden entfernen."""
-        fehler, l = {}, self._laeden()
-        if x is not None:
-            rest = [y for y in l if y["id"] not in x["weg"]]
-            if rest:
-                return self._speichern("laeden", rest)
-            fehler["base"] = "ein_laden"
-        return self.async_show_form(step_id="laden_weg", errors=fehler, data_schema=vol.Schema({vol.Required("weg", default=[]): _wahl([s.SelectOptionDict(value=y["id"], label=y["name"]) for y in l], multiple=True)}))
 
     # Zeiten
     async def async_step_zeiten(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -308,14 +284,9 @@ class Einstellungen(_KISchritte, OptionsFlow):
         if x is not None:
             fehler = {n: "zeit" for n in namen if lies_zeiten(x.get(n, "")) is None}
             if not fehler:
-                return self._speichern("zeiten", {**{n: alt[n] for n in ZEITEN if n in alt}, **{n: x.get(n, "") for n in namen}, **{f"{n}_tage": x.get(f"{n}_tage", []) for n in TAGE}})
-        v = x if x is not None else {**ZEITEN, **{f"{n}_tage": t for n, t in TAGE.items()}, **alt}
-        felder: dict[Any, Any] = {}
-        for n in namen:
-            felder[vol.Optional(n, description={"suggested_value": v.get(n, "")})] = TEXT
-            if n in TAGE:
-                felder[vol.Optional(f"{n}_tage", default=v.get(f"{n}_tage", []))] = _wahl([str(i) for i in range(7)], "tage", multiple=True)
-        return self.async_show_form(step_id="zeiten", errors=fehler, data_schema=vol.Schema(felder))
+                return self._speichern("zeiten", {**{n: alt[n] for n in ZEITEN if n in alt}, **{n: x.get(n, "") for n in namen}})
+        v = x if x is not None else {**ZEITEN, **alt}
+        return self.async_show_form(step_id="zeiten", errors=fehler, data_schema=vol.Schema({vol.Optional(n, description={"suggested_value": v.get(n, "")}): TEXT for n in namen}))
 
     # Daten
     async def async_step_daten(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:

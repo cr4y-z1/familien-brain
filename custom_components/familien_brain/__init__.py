@@ -23,6 +23,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
 from . import ha_kalender, http, websocket
+from .angebote import anreichern
 from .aufgaben import Aufgaben
 from .const import DOMAIN, KETTEN, LAEDEN, LOGGER, PANEL, TITEL
 from .ha_listen import Listen
@@ -61,17 +62,8 @@ class Brain:
         self.listen = Listen(self)
 
     def laeden(self) -> list[dict[str, Any]]:
-        """Eingerichtete Läden, sonst die üblichen."""
-        liste = self.entry.options.get("laeden") or [{"id": k, "name": KETTEN[k]["kurz"], "kette": k} for k in LAEDEN]
-        out = []
-        for l in liste:
-            k = KETTEN.get(l.get("kette"), KETTEN["andere"])
-            out.append({"kurz": l["name"] if l.get("kette") == "andere" else k["kurz"], "app": k.get("app", ""), "suche": k.get("suche", ""), "pdf": "", **{a: b for a, b in l.items() if b}, "url": l.get("url") or k["url"]})
-        # Zwei Märkte derselben Kette brauchen unterscheidbare Kurznamen
-        for l in out:
-            if sum(x["kurz"] == l["kurz"] for x in out) > 1:
-                l["kurz"] = l["name"]
-        return out
+        """Läden aus der letzten Datei von GitHub, davor die bisher eingerichteten oder die üblichen."""
+        return self.speicher.einstellung("angebote_import").get("laeden") or anreichern(self.entry.options.get("laeden") or [{"id": k, "name": KETTEN[k]["kurz"], "kette": k} for k in LAEDEN])
 
     @callback
     def ziel(self, art: str) -> str:
@@ -95,7 +87,7 @@ class Brain:
         """Was die Seite über die Einrichtung wissen muss."""
         o, ki = self.entry.options, self.ki
         return {
-            "version": self.version, "ki": {"anbieter": ki.name, "modell": ki.modell} if ki else None, "laeden": self.laeden(), "post": bool(o.get("post")), "kalender": bool(o.get("kalender") or self.kalender),
+            "version": self.version, "ki": {"anbieter": ki.name, "modell": ki.modell} if ki else None, "laeden": self.laeden(), "github": bool(o.get("github")), "post": bool(o.get("post")), "kalender": bool(o.get("kalender") or self.kalender),
             "bericht": bool((o.get("bericht") or {}).get("ziele")), "schluessel": self.schluessel,
         }
 
@@ -160,7 +152,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         return r if call.return_response and isinstance(r, dict) else {} if call.return_response else None
 
     hass.services.async_register(
-        DOMAIN, "aufgabe_starten", aufgabe, vol.Schema({vol.Required("aufgabe"): vol.In(["kalender", "post", "rezepte", "auftraege", "angebote", "ausfluege", "runde", "bericht"])}), supports_response=SupportsResponse.OPTIONAL
+        DOMAIN, "aufgabe_starten", aufgabe, vol.Schema({vol.Required("aufgabe"): vol.In(["kalender", "post", "rezepte", "auftraege", "abruf", "angebote", "ausfluege", "runde", "bericht"])}), supports_response=SupportsResponse.OPTIONAL
     )
     return True
 
@@ -189,6 +181,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     b.aufgaben.plane()
+    # Direkt nach dem Eintragen des Repositorys einmal holen, nicht erst in der nächsten Nacht
+    if not b.aufgaben.bereit("abruf") and not b.speicher.einstellung("angebote_import").get("at"):
+        b.aufgaben.starte("abruf")
     entry.async_on_unload(b.aufgaben.halt)
     b.listen.starte()
     entry.async_on_unload(b.listen.halt)

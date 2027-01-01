@@ -108,7 +108,7 @@ async def test_sicherung(hass, brain, tmp_path):
 
 async def test_menue(hass, brain):
     """Jede Seite der Einstellungen öffnet sich, Zeiten werden geprüft."""
-    for wege in (["ki"], ["kalender"], ["post"], ["bericht"], ["zeiten"], ["laeden", "laden_neu"], ["laeden", "laden_weg"], ["daten", "sichern"]):
+    for wege in (["ki"], ["kalender"], ["post"], ["bericht"], ["zeiten"], ["github"], ["daten", "sichern"]):
         f = await hass.config_entries.options.async_init(brain.entry.entry_id)
         for w in wege:
             f = await hass.config_entries.options.async_configure(f["flow_id"], {"next_step_id": w})
@@ -116,13 +116,7 @@ async def test_menue(hass, brain):
         if wege == ["zeiten"]:
             f = await hass.config_entries.options.async_configure(f["flow_id"], {"post": "25:00"})
             assert f["errors"] == {"post": "zeit"}
-            f = await hass.config_entries.options.async_configure(f["flow_id"], {"post": "6:00", "angebote_tage": ["6"]})
+            f = await hass.config_entries.options.async_configure(f["flow_id"], {"post": "6:00"})
             assert f["type"] == "create_entry"
             await hass.async_block_till_done()
             assert brain.entry.options["zeiten"]["bericht"] == ""
-        elif wege[-1] == "laden_neu":
-            f = await hass.config_entries.options.async_configure(f["flow_id"], {"kette": "kaufland", "filiale": "12"})
-            assert f["errors"] == {"filiale": "filiale"}
-            f = await hass.config_entries.options.async_configure(f["flow_id"], {"kette": "kaufland", "filiale": "DE1234"})
-            await hass.async_block_till_done()
-            assert [l.get("filiale") for l in brain.entry.options["laeden"] if l["kette"] == "kaufland"] == ["DE1234"]

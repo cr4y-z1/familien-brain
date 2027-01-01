@@ -47,7 +47,7 @@
           "kalender": "Apple-Kalender direkt verbinden",
           "post": "Postfach",
           "bericht": "Morgenbericht und Wetter",
-          "laeden": "Läden für die Angebote",
+          "github": "Rudi und Willi (GitHub)",
           "zeiten": "Feste Zeiten",
           "daten": "Daten übernehmen oder sichern"
         }
@@ -124,46 +124,28 @@
           "oeffnen": "Aus: Antippen öffnet nur die Home-Assistant-App. Der ganze Bericht steht in der Mitteilung."
         }
       },
-      "laeden": {
-        "title": "Läden für die Angebote",
-        "menu_options": {
-          "laden_neu": "Laden hinzufügen oder ergänzen",
-          "laden_weg": "Läden entfernen"
-        }
-      },
-      "laden_neu": {
-        "title": "Laden hinzufügen",
-        "description": "Penny, Aldi Nord und Kaufland liest Rudi direkt. Bei den meisten anderen sucht die KI im Netz. EDEKA und Rossmann lassen automatische Abrufe nicht zu; dort lädst du den Prospekt in der App als PDF hoch oder fotografierst ihn.",
+      "github": {
+        "title": "Rudi und Willi (GitHub)",
+        "description": "Rudi und Willi suchen nicht selbst. Einmal am Tag holen sie Angebote, Läden und Ausflugsideen aus einem GitHub-Repository, ohne KI. Darin liegen angebote.json und ausfluege.json.",
         "data": {
-          "kette": "Kette",
-          "name": "Name in der App",
-          "filiale": "Filialnummer",
-          "url": "Angebotsseite deines Markts"
+          "repo": "Repository",
+          "schluessel": "Zugangsschlüssel",
+          "trennen": "Verbindung trennen"
         },
         "data_description": {
-          "name": "Zum Beispiel EDEKA am Markt. Leer lassen für den Namen der Kette.",
-          "filiale": "Nur für Kaufland, zum Beispiel DE1234. Sonst gelten die Preise vielleicht für eine andere Stadt.",
-          "url": "Dorthin führt der Link in der App, zum Beispiel zum Prospekt."
-        }
-      },
-      "laden_weg": {
-        "title": "Läden entfernen",
-        "data": {
-          "weg": "Diese Läden entfernen"
+          "repo": "Zum Beispiel name/repository oder die Adresse bei github.com.",
+          "schluessel": "Nur für ein privates Repository nötig. Ein „Fine-grained personal access token“, das nur dieses Repository und nur „Contents: Read-only“ erlaubt. Leer lassen, um den gespeicherten zu behalten."
         }
       },
       "zeiten": {
         "title": "Feste Zeiten",
-        "description": "Uhrzeiten wie 05:02, mehrere mit Komma. Leer heißt: nur auf Zuruf. Ohne ausgewählte Tage gilt jeder Tag.",
+        "description": "Uhrzeiten wie 05:02, mehrere mit Komma. Leer heißt: nur auf Zuruf.",
         "data": {
+          "abruf": "Angebote und Ausflugsideen abrufen",
           "post": "Postfach abrufen",
           "kalender": "Kalender abgleichen",
           "bericht": "Morgenbericht senden",
-          "ausfluege": "Ausflugsideen suchen",
-          "ausfluege_tage": "Ausflugsideen an diesen Tagen",
-          "runde": "Tagesrunde von Karl",
-          "angebote": "Angebote lesen",
-          "angebote_tage": "Angebote an diesen Tagen"
+          "runde": "Tagesrunde von Karl"
         }
       },
       "daten": {
@@ -226,13 +208,13 @@
       "keine_kalender": "Unter diesem Zugang gibt es keinen Kalender.",
       "ordner_fehlt": "Diesen Ordner gibt es im Postfach nicht.",
       "zeit": "Schreib Uhrzeiten wie 05:02, mehrere mit Komma.",
-      "filiale": "Die Filialnummer sieht aus wie DE1234.",
-      "name_fehlt": "Gib dem Laden einen Namen.",
-      "ein_laden": "Mindestens ein Laden muss bleiben.",
       "datei": "Das ist keine Sicherung vom Familien Brain.",
       "nicht_gewaehlt": "Das ist oben nicht ausgewählt.",
       "nur_lesbar": "Dort lässt sich nichts eintragen.",
-      "ziel_fehlt": "Wähle, wohin Neues kommen soll."
+      "ziel_fehlt": "Wähle, wohin Neues kommen soll.",
+      "repo": "Schreib das Repository wie name/repository.",
+      "repo_fehlt": "Dieses Repository gibt es nicht, oder der Zugangsschlüssel gilt nicht dafür.",
+      "rechte": "Der Zugangsschlüssel darf keine Dateien lesen. Er braucht „Contents: Read-only“."
     },
     "abort": {
       "nicht_bereit": "Das Familien Brain läuft gerade nicht."
@@ -258,25 +240,15 @@
         "ohne": "Nicht schreiben, nur lesen"
       }
     },
-    "tage": {
-      "options": {
-        "0": "Montag",
-        "1": "Dienstag",
-        "2": "Mittwoch",
-        "3": "Donnerstag",
-        "4": "Freitag",
-        "5": "Samstag",
-        "6": "Sonntag"
-      }
-    },
     "aufgabe": {
       "options": {
         "kalender": "Kalender abgleichen",
         "post": "Postfach abrufen",
         "rezepte": "Rezepte von Links lesen",
         "auftraege": "Aufträge abarbeiten",
-        "angebote": "Angebote lesen",
-        "ausfluege": "Ausflugsideen suchen",
+        "abruf": "Angebote und Ausflugsideen abrufen",
+        "angebote": "Angebote abrufen",
+        "ausfluege": "Ausflugsideen abrufen",
         "runde": "Tagesrunde von Karl",
         "bericht": "Morgenbericht senden"
       }
@@ -291,10 +263,10 @@
         "name": "Kalender abgleichen"
       },
       "angebote": {
-        "name": "Angebote lesen"
+        "name": "Angebote abrufen"
       },
       "ausfluege": {
-        "name": "Ausflugsideen suchen"
+        "name": "Ausflugsideen abrufen"
       },
       "runde": {
         "name": "Tagesrunde von Karl"

@@ -3,8 +3,8 @@
     "button": {
       "post": {"default": "mdi:email-sync"},
       "kalender": {"default": "mdi:calendar-sync"},
-      "angebote": {"default": "mdi:tag-search"},
-      "ausfluege": {"default": "mdi:map-search"},
+      "angebote": {"default": "mdi:tag-arrow-down"},
+      "ausfluege": {"default": "mdi:map-marker-down"},
       "runde": {"default": "mdi:clipboard-play"},
       "bericht": {"default": "mdi:newspaper-variant"}
     },

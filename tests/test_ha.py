@@ -277,7 +277,7 @@ async def test_feste_zeiten(hass, ha, monkeypatch):
 
     alt = {"zeiten": {"kalender": "05:06", "post": ""}, "kalender": {"benutzer": "x", "passwort": "y", "lesen": []}}
     zeiten = []
-    monkeypatch.setattr(aufgaben.Aufgaben, "_zur_zeit", lambda self, name, tage: zeiten.append(name) or (lambda _: None))
+    monkeypatch.setattr(aufgaben.Aufgaben, "_zur_zeit", lambda self, name: zeiten.append(name) or (lambda _: None))
     b = await start(hass, **alt)
     o = hass.config_entries.options
 

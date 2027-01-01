@@ -47,7 +47,7 @@
           "kalender": "Connect Apple calendars directly",
           "post": "Mailbox",
           "bericht": "Morning report and weather",
-          "laeden": "Stores for offers",
+          "github": "Rudi and Willi (GitHub)",
           "zeiten": "Schedule",
           "daten": "Import or back up data"
         }
@@ -124,46 +124,28 @@
           "oeffnen": "Off: tapping only opens the Home Assistant app. The notification contains the full report."
         }
       },
-      "laeden": {
-        "title": "Stores for offers",
-        "menu_options": {
-          "laden_neu": "Add or complete a store",
-          "laden_weg": "Remove stores"
-        }
-      },
-      "laden_neu": {
-        "title": "Add a store",
-        "description": "Penny, Aldi Nord and Kaufland are read directly. For most others the AI searches the web. EDEKA and Rossmann do not allow automated access; upload the leaflet as PDF or take a photo in the app.",
+      "github": {
+        "title": "Rudi and Willi (GitHub)",
+        "description": "Rudi and Willi do not search themselves. Once a day they fetch offers, stores and outing ideas from a GitHub repository, without AI. It contains angebote.json and ausfluege.json.",
         "data": {
-          "kette": "Chain",
-          "name": "Name in the app",
-          "filiale": "Store number",
-          "url": "Offers page of your store"
+          "repo": "Repository",
+          "schluessel": "Access token",
+          "trennen": "Disconnect"
         },
         "data_description": {
-          "name": "Leave empty to use the chain's name.",
-          "filiale": "Only for Kaufland, for example DE1234. Otherwise prices may be for another city.",
-          "url": "The link in the app leads there, for example to the leaflet."
-        }
-      },
-      "laden_weg": {
-        "title": "Remove stores",
-        "data": {
-          "weg": "Remove these stores"
+          "repo": "For example name/repository, or the address at github.com.",
+          "schluessel": "Only needed for a private repository. A fine-grained personal access token limited to this repository and to \"Contents: Read-only\". Leave empty to keep the stored one."
         }
       },
       "zeiten": {
         "title": "Schedule",
-        "description": "Times such as 05:02, several separated by commas. Empty means on demand only. No days selected means every day.",
+        "description": "Times such as 05:02, several separated by commas. Empty means: on request only.",
         "data": {
+          "abruf": "Fetch offers and outing ideas",
           "post": "Fetch mail",
           "kalender": "Sync calendars",
           "bericht": "Send morning report",
-          "ausfluege": "Search for outings",
-          "ausfluege_tage": "Outings on these days",
-          "runde": "Karl's daily round",
-          "angebote": "Read offers",
-          "angebote_tage": "Offers on these days"
+          "runde": "Karl's daily round"
         }
       },
       "daten": {
@@ -226,13 +208,13 @@
       "keine_kalender": "There is no calendar in this account.",
       "ordner_fehlt": "This folder does not exist in the mailbox.",
       "zeit": "Write times such as 05:02, separated by commas.",
-      "filiale": "Store numbers look like DE1234.",
-      "name_fehlt": "Give the store a name.",
-      "ein_laden": "At least one store must remain.",
       "datei": "This is not a Familien Brain backup.",
       "nicht_gewaehlt": "This is not selected above.",
       "nur_lesbar": "Nothing can be added there.",
-      "ziel_fehlt": "Choose where new entries go."
+      "ziel_fehlt": "Choose where new entries go.",
+      "repo": "Write the repository like name/repository.",
+      "repo_fehlt": "This repository does not exist, or the access token does not cover it.",
+      "rechte": "The access token may not read files. It needs \"Contents: Read-only\"."
     },
     "abort": {
       "nicht_bereit": "Familien Brain is not running."
@@ -258,25 +240,15 @@
         "ohne": "Do not write, read only"
       }
     },
-    "tage": {
-      "options": {
-        "0": "Monday",
-        "1": "Tuesday",
-        "2": "Wednesday",
-        "3": "Thursday",
-        "4": "Friday",
-        "5": "Saturday",
-        "6": "Sunday"
-      }
-    },
     "aufgabe": {
       "options": {
         "kalender": "Sync calendars",
         "post": "Fetch mail",
         "rezepte": "Read recipes from links",
         "auftraege": "Work through tasks",
-        "angebote": "Read offers",
-        "ausfluege": "Search for outings",
+        "abruf": "Fetch offers and outing ideas",
+        "angebote": "Fetch offers",
+        "ausfluege": "Fetch outing ideas",
         "runde": "Karl's daily round",
         "bericht": "Send morning report"
       }
@@ -291,10 +263,10 @@
         "name": "Sync calendars"
       },
       "angebote": {
-        "name": "Read offers"
+        "name": "Fetch offers"
       },
       "ausfluege": {
-        "name": "Search for outings"
+        "name": "Fetch outing ideas"
       },
       "runde": {
         "name": "Karl's daily round"

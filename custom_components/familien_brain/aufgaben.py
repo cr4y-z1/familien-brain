@@ -13,15 +13,17 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_change, async_track_time_interval
 
 from . import angebote, ausfluege, bericht, caldav, ha_kalender, post, rezepte, runde
-from .const import DOMAIN, LOGGER, TAGE, TITEL, ZEITEN
-from .hilfen import AufgabeFehler, jetzt
+from .const import DOMAIN, LOGGER, TITEL, ZEITEN
+from .github import GitHub
+from .hilfen import AufgabeFehler
 from .ki import KIFehler
 from .netz import NetzFehler
 
 if TYPE_CHECKING:
     from . import Brain
 
-BRAUCHT_KI = {"post", "rezepte", "auftraege", "ausfluege", "runde"}
+BRAUCHT_KI = {"post", "rezepte", "auftraege", "runde"}
+VON_GITHUB = {"abruf", "angebote", "ausfluege"}
 UHR = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
 
 
@@ -49,8 +51,8 @@ class Aufgaben:
         self._kalender_ab: Any = None
         self._ha_ab: Any = None
         self._f = {
-            "kalender": self._kalender, "ha_kalender": lambda: ha_kalender.abgleichen(b), "post": lambda: post.abrufen(b), "rezepte": lambda: rezepte.abarbeiten(b), "auftraege": self._auftraege, "angebote": lambda: angebote.pruefen(b),
-            "ausfluege": lambda: ausfluege.suchen(b), "runde": self._runde, "bericht": self._bericht, "aufraeumen": self._aufraeumen,
+            "kalender": self._kalender, "ha_kalender": lambda: ha_kalender.abgleichen(b), "post": lambda: post.abrufen(b), "rezepte": lambda: rezepte.abarbeiten(b), "auftraege": self._auftraege, "abruf": self._abruf, "angebote": lambda: angebote.holen(b, self._github()),
+            "ausfluege": lambda: ausfluege.holen(b, self._github()), "runde": self._runde, "bericht": self._bericht, "aufraeumen": self._aufraeumen,
         }
 
     @property
@@ -65,6 +67,8 @@ class Aufgaben:
             return "In Home Assistant ist noch kein Kalender ausgewählt. Das geht in den Einstellungen der Integration."
         if name == "post" and not o.get("post"):
             return "Es ist noch kein Postfach verbunden. Das geht in den Einstellungen der Integration."
+        if name in VON_GITHUB and not o.get("github"):
+            return "Rudi und Willi holen ihre Daten aus einem GitHub-Repository. Trag es in den Einstellungen der Integration ein."
         if name in BRAUCHT_KI and self.b.ki is None:
             return "Dafür braucht das Familien Brain eine KI. Trag sie in den Einstellungen der Integration ein."
         return ""
@@ -93,13 +97,13 @@ class Aufgaben:
                 r = await self._f[name]()
                 if name not in self._nochmal:
                     break
-            ir.async_delete_issue(self.b.hass, DOMAIN, f"zugang_{name}")
+            ir.async_delete_issue(self.b.hass, DOMAIN, "zugang_github" if name in VON_GITHUB else f"zugang_{name}")
             ir.async_delete_issue(self.b.hass, DOMAIN, "zugang_ki")
             return r
         except (AufgabeFehler, KIFehler, NetzFehler, caldav.KalenderFehler) as e:
             LOGGER.warning("%s: %s", name, e)
             if getattr(e, "zugang", False):
-                self._hinweis(f"zugang_{name}", "zugang", {"was": {"kalender": "Kalender", "post": "Postfach"}.get(name, name)})
+                self._hinweis("zugang_github" if name in VON_GITHUB else f"zugang_{name}", "zugang", {"was": {"kalender": "Kalender", "post": "Postfach"}.get(name, "GitHub" if name in VON_GITHUB else name)})
             grund = e if isinstance(e, KIFehler) else e.__cause__
             if isinstance(grund, KIFehler) and grund.code == "not_granted":
                 self._hinweis("zugang_ki", "zugang", {"was": "KI"})
@@ -119,6 +123,26 @@ class Aufgaben:
         if not self.b.kalender:
             return await caldav.abgleichen(self.b.hass, self.b.speicher, o["kalender"])
         return {**erg, **await ha_kalender.abgleichen(self.b)}
+
+    def _github(self) -> GitHub:
+        return GitHub(self.b.hass, self.b.entry.options["github"])
+
+    async def _abruf(self) -> dict[str, Any]:
+        """Beide Dateien holen. Fehlt eine, kommt die andere trotzdem an."""
+        g, saetze, fehler = self._github(), [], []
+        for teil in (angebote, ausfluege):
+            try:
+                saetze.append((await teil.holen(self.b, g))["text"])
+            except AufgabeFehler as e:
+                # Ohne Zugang braucht es keinen zweiten Versuch
+                if e.zugang:
+                    raise
+                fehler.append(e)
+        if not saetze:
+            raise fehler[0]
+        for e in fehler:
+            LOGGER.warning("abruf: %s", e)
+        return {"text": " ".join([*saetze, *map(str, fehler)])}
 
     async def _aufraeumen(self) -> int:
         return await self.b.speicher.aufraeumen()
@@ -145,31 +169,21 @@ class Aufgaben:
         for name in ZEITEN:
             if name == "kalender" and (self.b.kalender or not self.b.entry.options.get("kalender")):
                 continue
-            tage = o.get(f"{name}_tage", TAGE.get(name))
             for h, m in lies_zeiten(o.get(name, ZEITEN[name])) or []:
-                self._ab.append(async_track_time_change(self.b.hass, self._zur_zeit(name, tage), hour=h, minute=m, second=random.randint(0, 50)))
-        self._ab.append(async_track_time_change(self.b.hass, self._zur_zeit("aufraeumen", None), hour=3, minute=41, second=0))
+                self._ab.append(async_track_time_change(self.b.hass, self._zur_zeit(name), hour=h, minute=m, second=random.randint(0, 50)))
+        self._ab.append(async_track_time_change(self.b.hass, self._zur_zeit("aufraeumen"), hour=3, minute=41, second=0))
         self._ab.append(self.b.speicher.beobachte("termine", self._termine_neu))
         if wahl := self.b.kalender:
             self._ab.append(async_track_state_change_event(self.b.hass, wahl, callback(lambda _: self.kalender_bald())))
-            self._ab.append(async_track_time_interval(self.b.hass, self._zur_zeit("ha_kalender", None), timedelta(minutes=30)))
+            self._ab.append(async_track_time_interval(self.b.hass, self._zur_zeit("ha_kalender"), timedelta(minutes=30)))
             self.kalender_bald(3)
 
-    def _zur_zeit(self, name: str, tage: list[str] | None):
+    def _zur_zeit(self, name: str):
         @callback
-        def los(jetzt_: datetime) -> None:
-            if tage and str(jetzt().weekday()) not in tage:
-                return
+        def los(_: datetime) -> None:
             if name == "bericht" and not (self.b.entry.options.get("bericht") or {}).get("ziele"):
                 return
-            if name == "ausfluege" and not self.b.speicher.einstellung("ausfluege").get("ort"):
-                return
-            if self.bereit(name):
-                return
-            if name == "angebote":
-                # Nicht alle Haushalte sollen die Läden in derselben Minute abfragen
-                self._ab.append(async_call_later(self.b.hass, random.randint(0, 900), callback(lambda _: self.starte(name))))
-            else:
+            if not self.bereit(name):
                 self.starte(name)
 
         return los

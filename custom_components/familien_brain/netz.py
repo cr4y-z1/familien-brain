@@ -50,10 +50,10 @@ def erlaubt(url: str) -> bool:
     return False
 
 
-async def hole(hass: HomeAssistant, url: str, mb: float = 8, cookies: dict[str, str] | None = None) -> tuple[bytes, str, str]:
+async def hole(hass: HomeAssistant, url: str, mb: float = 8) -> tuple[bytes, str, str]:
     """Inhalt, Art und endgültige Adresse. Weiterleitungen werden einzeln geprüft."""
     try:
-        async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(resolver=_NurOeffentlich()), timeout=aiohttp.ClientTimeout(total=40), headers=KOPF, cookies=cookies) as s:
+        async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(resolver=_NurOeffentlich()), timeout=aiohttp.ClientTimeout(total=40), headers=KOPF) as s:
             for _ in range(6):
                 if not erlaubt(url):
                     raise NetzFehler("Diese Adresse ist nicht erlaubt.")

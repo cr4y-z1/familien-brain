@@ -2,7 +2,7 @@ aufgabe_starten:
   fields:
     aufgabe:
       required: true
-      example: angebote
+      example: abruf
       selector:
         select:
           translation_key: aufgabe
@@ -11,6 +11,7 @@ aufgabe_starten:
             - post
             - rezepte
             - auftraege
+            - abruf
             - angebote
             - ausfluege
             - runde

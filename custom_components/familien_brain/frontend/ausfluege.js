@@ -1,10 +1,10 @@
-// Ausflüge: Wegweiser mit Vorschlägen, Ideen aus der Umgebung und für zu Hause, einplanen, bewerten, neue Ideen suchen.
+// Ausflüge: Wegweiser mit Vorschlägen, Ideen aus der Umgebung und für zu Hause, einplanen, bewerten. Willis Ideen aus der Umgebung holt Home Assistant einmal am Tag aus ausfluege.json im GitHub-Repository (ausfluege.py, Aufbau: AUSTAUSCH.md).
 // outings/{id}: title, why, pic, where, fahrt (Minuten, geschätzt; 0 = zu Hause oder um die Ecke), drin ja|nein|beides,
 //               ab, bis (Alter), dauer (Stunden), kosten (Text), frei (bool), wann (Text), von, ende (JJJJ-MM-TT oder ''),
 //               mit [Text], url, offen (Quelle nicht bestätigt), geprueft JJJJ-MM-TT, monate [1..12] oder [], by willi|familie|immer,
 //               stand ''|gemerkt|weg, plan JJJJ-MM-TT oder '', log [{date, r gut|ok|nie}], at
 // Ideen aus IMMER liegen nur im Code; erst wer sie merkt, plant oder ablehnt, legt outings/u_{schlüssel} an.
-// settings/ausfluege {ort, max, alter{kind:{n, at}}, mag}, settings/ausfluege_suche {at, neu}, settings/ausfluege_wetter {stand, tage{JJJJ-MM-TT:{t, r}}}
+// settings/ausfluege {ort, max, alter{kind:{n, at}}, mag}, settings/ausfluege_suche {at, neu, stand, fehler}: letzter Abruf, settings/ausfluege_wetter {stand, tage{JJJJ-MM-TT:{t, r}}}
 {
 const{$,esc,arr,iso,add,day,fmt,int}=FB,A=FB.act,pic=k=>FB.szene.pic(k);
 const I=(k,title,why,pic,drin,ab,bis,dauer,mit,monate=[],kosten='Kostenlos')=>({id:'u_'+k,title,why,pic,drin,ab,bis,dauer,mit,monate,kosten,frei:kosten==='Kostenlos',fahrt:0,where:'',by:'immer',stand:'',plan:'',log:[]});
@@ -67,27 +67,10 @@ function sauber(x,by){
  const ab=Math.round(z(x.ab,18)),bis=Math.round(z(x.bis,99));
  return{title:t(x.title,90),why:t(x.why,400),pic:FB.szene.has(x.pic)?x.pic:'wald',where:t(x.where,90),fahrt:Math.round(z(x.fahrt,300)),drin:['ja','nein','beides'].includes(x.drin)?x.drin:'beides',ab,bis:bis>=ab&&bis?bis:99,dauer:z(x.dauer,12),kosten:t(x.kosten,120),frei:!!x.frei,wann:t(x.wann,160),von:isDate(x.von)?x.von:'',ende:isDate(x.ende)?x.ende:'',mit:arr(x.mit).map(m=>t(m,40)).filter(Boolean).slice(0,6),url,offen:!!x.offen,geprueft:by==='willi'?FB.today():'',monate:[],by,stand:'',plan:'',log:[],at:Date.now()}}
 
-/* Suche mit der KI und dem Netz */
-let ctl=null,sagt='';
+/* Sofort abrufen statt bis zur Nacht zu warten. Das macht Home Assistant, ohne KI */
+let holt=false,sagt='';
 const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return''}};
-const frage=()=>{const a=alter(),h=new Date(),bek=docs().filter(nah),gut=bek.filter(x=>arr(x.log).at(-1)?.r==='gut').map(x=>x.title),nie=bek.filter(x=>x.stand==='weg').map(x=>x.title);
- return'Suche im Netz nach Ideen für einen Nachmittag mit Kindern in der Umgebung von '+cfg().ort+'. Heute ist '+iso(h)+'. '+(a.length?'Alter der Kinder: '+a.join(', ')+' Jahre. ':'')+'Höchstens '+MAX()+' Minuten Autofahrt.'+(cfg().mag?' Wünsche: '+cfg().mag+'.':'')+(gut.length?' Das war gut: '+gut.slice(-10).join('; ')+'.':'')+(nie.length?' Das passt nicht: '+nie.slice(-15).join('; ')+'.':'')+'\nFinde bis zu acht verschiedene: Orte, die jetzt geöffnet haben, und Veranstaltungen der nächsten vier Wochen. Mische drinnen und draußen, kostenlos und mit Eintritt. Nur, was eine Webseite belegt, am besten die des Veranstalters. Nichts erfinden; was du nicht findest, bleibt leer. Schon bekannt und nicht noch einmal nennen: '+(bek.slice(-120).map(x=>x.title).join('; ')||'nichts')+'.\nAntworte nur mit einem JSON-Objekt {"items":[{"title":string,"why":string,"pic":string,"where":string,"fahrt":number,"drin":string,"ab":number,"bis":number,"dauer":number,"kosten":string,"frei":boolean,"wann":string,"von":string,"ende":string,"mit":[string],"url":string}]}. title: Name in höchstens sechs Wörtern. why: zwei Sätze in eigenen Worten, was Kinder dort tun. where: Ort oder Stadtteil. fahrt: geschätzte Minuten mit dem Auto. drin: ja, nein oder beides. ab und bis: Alter in Jahren. dauer: Stunden vor Ort. kosten: Eintritt laut Webseite. wann: Öffnungszeiten oder Uhrzeit laut Webseite. von und ende: JJJJ-MM-TT, nur bei Terminen. mit: was man einpacken sollte. url: die Seite, von der die Angaben stammen. pic genau einer von: '+FB.szene.list.map(x=>x[0]).join(' | ')+'.'};
-async function suchen(){
- if(ctl)return;if(!cfg().ort)return A.aus_einstellen();
- if(!FB.sample||!FB.limits?.webSearch){sagt='Willi kann im Netz suchen, sobald in den Einstellungen der Integration eine KI eingerichtet ist.';return FB.draw()}
- ctl=new AbortController();sagt='Willi schaut sich um. Das kann ein paar Minuten dauern, du kannst so lange weitermachen.';FB.draw();
- try{
-  const r=await FB.sample(frage(),{webSearch:true,cache:false,signal:ctl.signal}),s=r.text,quellen=new Set(arr(r.sources).map(x=>host(x.url)));let l;
-  try{l=arr(JSON.parse(s.slice(s.indexOf('{'),s.lastIndexOf('}')+1)).items)}catch{throw{code:'unlesbar'}}
-  const da=new Set(docs().map(x=>norm(x.title))),neu=[];
-  for(const x of l.slice(0,12)){const d=sauber(x||{},'willi');if(!d.title||!d.url||vorbei(d)||da.has(norm(d.title)))continue;da.add(norm(d.title));d.offen=!quellen.has(host(d.url));const id=await FB.new('outings',d);if(!id)break;neu.push(id)}
-  await FB.put('settings/ausfluege_suche',{at:Date.now(),neu:neu.length});
-  sagt=neu.length?'':'Diesmal war nichts Neues dabei.';
-  if(neu.length)FB.toast(neu.length===1?'Eine neue Idee gefunden.':neu.length+' neue Ideen gefunden.',async()=>{for(const id of neu)if(!await FB.del('outings/'+id))return false});
- }catch(e){sagt=e?.code==='cancelled'?'Suche gestoppt.':e?.code==='unlesbar'?'Die Antwort war nicht lesbar. Versuch es noch einmal.':FB.why(e)}
- ctl=null;FB.draw();
-}
-A.aus_suchen=suchen;A.aus_stopp=()=>ctl?.abort();
+A.aus_holen=async()=>{if(holt)return;holt=true;sagt='';FB.draw();try{sagt=(await window.claude.aufgabe('ausfluege')).text}catch(e){sagt=e?.message||'Der Abruf hat nicht geklappt. Versuch es noch einmal.'}holt=false;FB.draw()};
 
 /* Ansicht */
 const knopf=(a,on,t,d='')=>`<button data-act="${a}" ${d} aria-pressed="${!!on}">${t}</button>`;
@@ -99,11 +82,11 @@ function draw(){
  const c=cfg(),su=doc('ausfluege_suche'),a=alter();
  FB.html('aus-wahl',knopf('aus_ort',ort==='raus','Draußen','data-o="raus"')+knopf('aus_ort',ort==='drin','Drinnen','data-o="drin"')+knopf('aus_kurz',kurz,'Höchstens zwei Stunden')+knopf('aus_frei',frei,'Kostenlos'));
  const g=gefiltert(),l=g.slice(0,4).sort((x,y)=>Number(x.fahrt)-Number(y.fahrt));
- FB.html('aus-weg',l.length?`<ul>${l.map(x=>`<li class="${nah(x)?'':'heim'}"><button data-act="aus_auf" data-id="${esc(x.id)}"><span><b>${esc(x.title)}</b><small>${esc(zeile(x))}</small></span>${x.fahrt?`<strong>${esc(x.fahrt)}<span>Min. Fahrt</span></strong>`:'<span></span>'}</button></li>`).join('')}</ul>`:'<p class="aus-nix">Mit dieser Auswahl passt gerade nichts. Nimm einen Filter weg oder lass Willi neu suchen.</p>');
+ FB.html('aus-weg',l.length?`<ul>${l.map(x=>`<li class="${nah(x)?'':'heim'}"><button data-act="aus_auf" data-id="${esc(x.id)}"><span><b>${esc(x.title)}</b><small>${esc(zeile(x))}</small></span>${x.fahrt?`<strong>${esc(x.fahrt)}<span>Min. Fahrt</span></strong>`:'<span></span>'}</button></li>`).join('')}</ul>`:'<p class="aus-nix">Mit dieser Auswahl passt gerade nichts. Nimm einen Filter weg oder trag eine eigene Idee ein.</p>');
  $('aus-mehr').hidden=g.length<5;
- const h=su.at?'Zuletzt gesucht am '+fmt(new Date(su.at),{day:'numeric',month:'long'})+(su.neu?', '+su.neu+(su.neu===1?' neue Idee.':' neue Ideen.'):', nichts Neues.'):'';
- FB.html('aus-suche',`<h2>${c.ort?'Rund um '+esc(c.ort):'Wo seid ihr zu Hause?'}</h2><p class="soft gap">${c.ort?`Bis ${MAX()} Minuten Fahrt${a.length?', Kinder mit '+a.join(' und ')+' Jahren':''}.${c.mag?' '+esc(c.mag)+'.':''} ${h}`:'Mit Ort und Alter der Kinder findet Willi Ziele und Termine in eurer Nähe.'}</p>
- ${sagt?`<p class="gap" role="status">${esc(sagt)}</p>`:''}<div class="row gap">${c.ort?(ctl?'<button data-act="aus_stopp">Stopp</button>':'<button class="go" data-act="aus_suchen">Neue Ideen suchen</button>')+'<button data-act="aus_einstellen">Ändern</button>':'<button class="go" data-act="aus_einstellen">Ort eintragen</button>'}</div>`);
+ const h=[su.stand?'Stand '+datum(su.stand)+'.':su.at?'Zuletzt nachgesehen am '+fmt(new Date(su.at),{day:'numeric',month:'long'})+'.':'',su.fehler&&!sagt?'Der letzte Abruf ging schief: '+su.fehler:''].filter(Boolean).join(' '),git=window.claude?.info?.github;
+ FB.html('aus-suche',`<h2>${c.ort?'Rund um '+esc(c.ort):'Wo seid ihr zu Hause?'}</h2><p class="soft gap">${c.ort?`Willi schlägt vor, was höchstens ${MAX()} Minuten Fahrt entfernt ist${a.length?' und zu Kindern mit '+a.join(' und ')+' Jahren passt':''}.`:'Mit Entfernung und Alter der Kinder wählt Willi aus, was zu euch passt.'} ${git?'Neue Ideen holt er jede Nacht.':'Neue Ideen kommen, sobald in den Einstellungen der Integration unter „Rudi und Willi“ ein GitHub-Repository eingetragen ist.'} ${esc(h)}</p>
+ ${sagt?`<p class="gap" role="status">${esc(sagt)}</p>`:''}<div class="row gap">${git?`<button class="go" data-act="aus_holen" ${holt?'disabled':''}>${holt?'Willi sieht nach …':'Jetzt abrufen'}</button>`:''}<button data-act="aus_einstellen">${c.ort?'Ändern':'Ort eintragen'}</button></div>`);
  const p=geplant(),b=offenBewerten(),m=all().filter(x=>x.stand==='gemerkt'&&!x.plan&&!vorbei(x));
  FB.html('aus-plan',(b.length?`<h2 class="gap2">Wie war es?</h2><ul class="aus-liste">${b.map(x=>reihe(x,datum(x.plan),auf(x,'Bewerten'))).join('')}</ul>`:'')
   +`<h2 class="gap2">Geplant</h2>${p.length?`<ul class="aus-liste">${p.map(x=>reihe(x,fmt(day(x.plan),{weekday:'long',day:'numeric',month:'long'}),auf(x))).join('')}</ul>`:'<p class="soft gap">Noch nichts. Öffne eine Idee und such einen Tag aus.</p>'}`
@@ -118,11 +101,11 @@ const neuzeichnen=()=>FB.keep(draw);
 A.aus_ort=b=>{ort=ort===b.dataset.o?'':b.dataset.o;runde=0;neuzeichnen()};
 A.aus_kurz=()=>{kurz=!kurz;neuzeichnen()};A.aus_frei=()=>{frei=!frei;neuzeichnen()};A.aus_mehr=()=>{runde++;neuzeichnen()};
 A.aus_einstellen=()=>{const c=cfg(),k=FB.col('kids'),al=c.alter||{},t=FB.today(),jetzt=id=>al[id]?.n?Number(al[id].n)+(isDate(al[id].at)?Math.floor((day(t)-day(al[id].at))/31557600000):0):null;
- FB.formular({title:'Rund um euer Zuhause',value:{ort:c.ort,max:String(MAX()),mag:c.mag,...Object.fromEntries(k.map(x=>['a_'+x.id,jetzt(x.id)])),frei:al.x?jetzt('x'):null},
-  fields:[['ort','Ort oder Postleitzahl, ohne Straße'],['max','Wie weit darf es sein?','select',[['15','15 Minuten'],['30','30 Minuten'],['45','45 Minuten'],['60','eine Stunde'],['90','anderthalb Stunden']]],...(k.length?k.map(x=>['a_'+x.id,'Alter von '+esc(x.name),'number',null,18]):[['frei','Alter des Kindes','number',null,18]]),['mag','Was mögt ihr, was nicht?']],
+ FB.formular({title:'Rund um euer Zuhause',value:{ort:c.ort,max:String(MAX()),...Object.fromEntries(k.map(x=>['a_'+x.id,jetzt(x.id)])),frei:al.x?jetzt('x'):null},
+  fields:[['ort','Ort oder Postleitzahl, ohne Straße'],['max','Wie weit darf es sein?','select',[['15','15 Minuten'],['30','30 Minuten'],['45','45 Minuten'],['60','eine Stunde'],['90','anderthalb Stunden']]],...(k.length?k.map(x=>['a_'+x.id,'Alter von '+esc(x.name),'number',null,18]):[['frei','Alter des Kindes','number',null,18]])],
   save:async o=>{const alt={};for(const x of k){const n=int(o['a_'+x.id],1,18,0);if(n)alt[x.id]=n===jetzt(x.id)?al[x.id]:{n,at:t}}if(!k.length){const n=int(o.frei,1,18,0);if(n)alt.x={n,at:t}}
-   const ok=await FB.put('settings/ausfluege',{ort:o.ort.trim().slice(0,80),max:int(o.max,5,180,30),mag:o.mag.trim().replace(/\.$/,''),alter:alt});if(ok)FB.toast('Gespeichert.');return ok}});
- $('formular').querySelector('.gap').insertAdjacentHTML('beforeend','<p class="soft" style="margin-top:6px">Ort, Alter und Vorlieben fließen in die Suche im Netz ein, eure Namen nicht.</p>')};
+   const ok=await FB.put('settings/ausfluege',{ort:o.ort.trim().slice(0,80),max:int(o.max,5,180,30),mag:c.mag||'',alter:alt});if(ok)FB.toast('Gespeichert.');return ok}});
+ $('formular').querySelector('.gap').insertAdjacentHTML('beforeend','<p class="soft" style="margin-top:6px">Der Ort steht hier nur zur Anzeige. Wo gesucht wird, legt ihr dort fest, wo die Ideen gesammelt werden.</p>')};
 
 A.aus_auf=b=>{const x=get(b.dataset.id);if(!x)return;const t=FB.today(),alt=x.plan&&x.plan<t,f=(n,v)=>v?`<dt>${n}</dt><dd>${v}</dd>`:'',id=`data-id="${esc(x.id)}"`;
  const tage=[...Array(14)].map((_,i)=>iso(add(new Date(),i))).filter(k=>(!x.von||k>=x.von)&&(!x.ende||k<=x.ende)).slice(0,7);
@@ -156,7 +139,7 @@ FB.module({id:'ausfluege',name:'Ausflüge',person:'Willi Wanderlust',short:'Will
  suggest(){const s=offenBewerten().slice(0,1).map(x=>({text:'Wie war „'+x.title+'“?',act:'aus_auf',data:{id:x.id},label:'Bewerten'})),k=wochenende(),x=k&&vorschlag(k)[0];
   if(x)s.push({text:(k===FB.today()?'Heute':'Am '+fmt(day(k),{weekday:'long'}))+' ist kein Ausflug geplant. Wie wäre „'+x.title+'“?',act:'aus_auf',data:{id:x.id},label:'Ansehen'});return s},
  ideas:()=>[{text:'Was können wir heute Nachmittag mit den Kindern machen?'}],
- context:()=>'AUSFLÜGE. Umkreis '+MAX()+' Minuten'+(cfg().ort?' um '+cfg().ort:', Ort noch nicht eingetragen')+(alter().length?', Alter der Kinder '+alter().join(', '):'')+'. Passende Ideen (id, Titel, Ort, Fahrminuten, drinnen, Stunden, Kosten, Termin): '+JSON.stringify(vorschlag().slice(0,25).map(x=>[x.id,x.title,x.where,x.fahrt,x.drin,x.dauer,x.kosten,termin(x)]))+'. Geplant: '+JSON.stringify(geplant().map(x=>[x.id,x.title,x.plan]))+'. Schlage nur Ideen aus dieser Liste vor und erfinde keine Orte oder Öffnungszeiten. Neue Ideen aus der Umgebung sucht Willi über den Knopf „Neue Ideen suchen“ auf seiner Seite.',
+ context:()=>'AUSFLÜGE. Umkreis '+MAX()+' Minuten'+(cfg().ort?' um '+cfg().ort:', Ort noch nicht eingetragen')+(alter().length?', Alter der Kinder '+alter().join(', '):'')+'. Passende Ideen (id, Titel, Ort, Fahrminuten, drinnen, Stunden, Kosten, Termin): '+JSON.stringify(vorschlag().slice(0,25).map(x=>[x.id,x.title,x.where,x.fahrt,x.drin,x.dauer,x.kosten,termin(x)]))+'. Geplant: '+JSON.stringify(geplant().map(x=>[x.id,x.title,x.plan]))+'. Schlage nur Ideen aus dieser Liste vor und erfinde keine Orte oder Öffnungszeiten. Neue Ideen aus der Umgebung holt Willi jede Nacht, er sucht nicht selbst.',
  tools:[
   {name:'ausflug_planen',description:'Plant eine vorhandene Ausflugsidee an einem Tag ein.',props:{id:{type:'string'},datum:{type:'string',description:'JJJJ-MM-TT'}},need:['id','datum'],run:async i=>{const x=get(String(i.id));if(!x)throw new Error('Idee unbekannt');if(!isDate(i.datum)||i.datum<FB.today()||x.ende&&i.datum>x.ende||x.von&&i.datum<x.von)throw new Error('An diesem Tag geht es nicht');const undo=await planen(x.id,i.datum);return undo&&{text:x.title+' für '+tag(i.datum)+' geplant',undo}}},
   {name:'ausflug_merken',description:'Merkt eine neue Ausflugsidee, die die Familie nennt. Nichts dazuerfinden.',props:{titel:{type:'string'},beschreibung:{type:'string'},ort:{type:'string'},drinnen:{type:'string',enum:['ja','nein','beides']},bild:{type:'string',enum:FB.szene.list.map(x=>x[0])},webseite:{type:'string'},datum:{type:'string',description:'JJJJ-MM-TT, wenn schon ein Tag feststeht'}},need:['titel'],run:async i=>{const d=sauber({title:i.titel,why:i.beschreibung,where:i.ort,drin:i.drinnen,pic:i.bild,url:i.webseite},'familie');if(!d.title)throw new Error('titel fehlt');if(i.datum&&(!isDate(i.datum)||i.datum<FB.today()))throw new Error('Datum ungültig oder vergangen');const id=await FB.new('outings',{...d,stand:'gemerkt',plan:i.datum||''});return id&&{text:'Ausflugsidee: '+d.title+(i.datum?', '+tag(i.datum):''),ref:'outings/'+id,undo:()=>FB.del('outings/'+id)}}}

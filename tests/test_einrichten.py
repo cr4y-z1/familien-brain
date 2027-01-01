@@ -131,7 +131,3 @@ async def test_einstellungen(hass, brain, dienst, srv, imap):  # noqa: F811
     r = await seite("zeiten")
     r = await fl.async_configure(r["flow_id"], {"bericht": "25:00"})
     assert r["errors"] == {"bericht": "zeit"}
-    r = await seite("laeden", "laden_neu")
-    r = await fl.async_configure(r["flow_id"], {"kette": "kaufland", "filiale": "DE1"})
-    assert [x for x in r["data"]["laeden"] if x["id"] == "kaufland"][0]["filiale"] == "DE1"
-    await hass.async_block_till_done()

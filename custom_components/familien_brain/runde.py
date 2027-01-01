@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.components import persistent_notification
 
 from . import eintraege as e
-from .hilfen import arr, heute, ist_tag, ist_uhr, ms, plus, text, wtag
+from .hilfen import AufgabeFehler, arr, heute, ist_tag, ist_uhr, ms, plus, text, wtag
 from .kalender import tage
 from .ki import Werkzeug
 from .store import SpeicherFehler
@@ -147,31 +147,32 @@ async def melde(b: Brain, satz: str) -> None:
 
 async def auftraege(b: Brain) -> dict[str, Any]:
     """Alle offenen Aufträge abarbeiten."""
-    from . import angebote, ausfluege, rezepte  # noqa: PLC0415
+    from . import rezepte  # noqa: PLC0415
 
     s, n = b.speicher, 0
     offen = [x for x in s.alle("requests") if x.get("status") == "offen"]
     if any(x.get("kind") == "link" for x in offen):
         await rezepte.abarbeiten(b)
+
+    async def abruf(x: dict[str, Any], name: str) -> str:
+        """Rudi und Willi holen ihre Daten bei GitHub. Klappt das nicht, geht es mit dem nächsten Auftrag weiter."""
+        try:
+            satz, lage = (await b.aufgaben.starte(name))["text"], "erledigt"
+        except AufgabeFehler as f:
+            satz, lage = str(f), "fehler"
+        if s.hole("requests", x["id"]):
+            s.aendere("requests", x["id"], {"status": lage, "note": satz})
+        return satz
+
     fest = [x for x in offen if x.get("kind") in ("auftrag", "pruefen")]
-    # „Prüfen“ meint immer Rudis Läden. Alles andere liest die KI
-    if l := [x for x in fest if x.get("kind") == "pruefen"]:
-        r = await angebote.pruefen(b)
-        for x in l:
-            if s.hole("requests", x["id"]):
-                s.aendere("requests", x["id"], {"status": "erledigt", "note": r["text"]})
-            n += 1
+    for x in (x for x in fest if x.get("kind") == "pruefen"):
+        await abruf(x, "angebote")
+        n += 1
     for x in sorted((x for x in fest if x.get("kind") == "auftrag"), key=lambda x: x.get("at") or 0)[:10]:
         if x.get("to") == "ausfluege" and any(w in str(x.get("text")).lower() for w in ("such", "neue", "finde", "ideen")):
-            r = await ausfluege.suchen(b)
-            if s.hole("requests", x["id"]):
-                s.aendere("requests", x["id"], {"status": "erledigt", "note": r["text"]})
-            await melde(b, r["text"])
+            await melde(b, await abruf(x, "ausfluege"))
         elif x.get("to") == "angebote" and any(w in str(x.get("text")).lower() for w in ("prüf", "aktualis", "neu", "lies", "schau", "angebote")):
-            r = await angebote.pruefen(b)
-            if s.hole("requests", x["id"]):
-                s.aendere("requests", x["id"], {"status": "erledigt", "note": r["text"]})
-            await melde(b, r["text"])
+            await melde(b, await abruf(x, "angebote"))
         elif not x.get("note"):
             await _auftrag(b, x)
         n += 1
