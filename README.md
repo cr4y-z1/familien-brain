@@ -67,7 +67,13 @@ Der Zugang gilt für alle Benutzer. Setz dafür am besten ein Monatslimit beim A
 ## Gut zu wissen
 
 - **Kamera ohne HTTPS:** Browser geben die laufende Kamera nur über HTTPS frei. Öffnest du Home Assistant zu Hause über `http://`, scannt die Hausapotheke deshalb anders: in der App von Home Assistant (iPhone, iPad, Android) mit deren Barcode-Scanner, in Fully Kiosk mit dem Scanner von Fully (PLUS, dort „Enable JavaScript Interface“ und „Enable QR Code Scanner“ einschalten). In jedem anderen Browser öffnet der Knopf die Kamera für einzelne Fotos.
-- **Mikrofon:** Ein Tipp auf das Mikrofon im Eingabefeld genügt, wenn Home Assistant über HTTPS geöffnet ist, zum Beispiel über Home Assistant Cloud. Auf dem iPhone und in den meisten Browsern schreibt deren eigene Spracherkennung mit. Wo es keine gibt, etwa in Fully Kiosk, nimmt das Familien Brain auf und lässt den Ton von Home Assistant in Text umwandeln. Dafür braucht es unter Einstellungen, Sprachassistenten einen Assistenten mit deutscher Spracherkennung (Home Assistant Cloud oder Whisper, nicht Speech-to-Phrase), in Fully zusätzlich den Mikrofonzugriff in den Web-Einstellungen. Über `http://` sperren Browser das Mikrofon, dann bleibt nur die Taste auf der Bildschirmtastatur.
+- **Mikrofon:** Ein Tipp auf das Mikrofon im Eingabefeld startet die Aufnahme. Was danach passiert, hängt vom Gerät ab:
+  - **Über HTTPS** schreibt auf dem iPhone und in den meisten Browsern deren eigene Spracherkennung mit. Wo es keine gibt, nimmt das Familien Brain auf und lässt Home Assistant den Ton in Text umwandeln.
+  - **Über `http://` in der App von Home Assistant** (iPhone, iPad, Android) öffnet sich deren Spracheingabe Assist. Der Text landet im Eingabefeld, das Fenster schließt du selbst. Dafür legt das Familien Brain unter Einstellungen, Sprachassistenten den Assistenten „Familien Brain Diktat“ an, sobald ein Administrator es in der App öffnet. Beim Entfernen der Integration kannst du ihn dort löschen.
+  - **Über `http://` in Fully Kiosk** versucht es die Spracherkennung von Android. Dafür in Fully unter Web Content Settings „Enable Microphone Access“ (PLUS) einschalten. Ob Fully das ohne HTTPS zulässt, hängt von dessen Version ab.
+  - In anderen Fällen bleibt die Mikrofontaste der Bildschirmtastatur.
+
+  Die Wege über Home Assistant brauchen einen Assistenten mit deutscher Spracherkennung (Home Assistant Cloud oder Whisper, nicht Speech-to-Phrase).
 - **Angebote und Ausflüge:** Das Familien Brain sucht beides nicht selbst. Ohne GitHub-Repository bleiben Rudis Seiten leer, und Willi kennt nur die Ideen für zu Hause und eure eigenen.
 - **Kosten:** Automatisch fragen nur das Postfach (bei neuen Mails) und die Tagesrunde die KI. Der Abruf von Angeboten und Ausflugsideen kostet nichts. Das zählt zum Guthaben beim Anbieter. Wer sparen will, leert die Zeit dafür oder wählt ein kleineres Modell.
 

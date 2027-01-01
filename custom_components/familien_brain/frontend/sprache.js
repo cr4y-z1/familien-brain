@@ -1,16 +1,18 @@
 /* Spracheingabe. Knopf: <button type="button" data-act="sprich" data-feld="id des Eingabefelds">, FB.gesagt[id]=async()=>{} läuft, sobald ausgeredet ist.
-   Drei Wege, je nach Gerät: die Spracheingabe des Browsers, sonst die Spracherkennung von Home Assistant (Aufnahme hier, Text von dort).
-   Beides gibt es nur über https. Über http bleibt das Mikrofon der Bildschirmtastatur. */
+   Vier Wege, je nach Gerät: die Spracheingabe des Browsers (Safari nur über https, Chromium und damit Fully auch über http),
+   die Spracherkennung von Home Assistant (Aufnahme hier, nur über https), die Spracheingabe der Home-Assistant-App (auch über http),
+   zuletzt das Mikrofon der Bildschirmtastatur. */
 {
 const FB=window.FB,$=FB.$,A=FB.act;
-const Browser=window.isSecureContext&&(window.SpeechRecognition||window.webkitSpeechRecognition),finger=matchMedia('(pointer:coarse)').matches;
-let claude=null,taste=false,ha=null,lauf=null;
+const Browser=window.SpeechRecognition||window.webkitSpeechRecognition,finger=matchMedia('(pointer:coarse)').matches;
+let claude=null,taste=false,ha=null,app=null,lauf=null;
+const fully=window.fully||(()=>{try{return window.parent.fully}catch{return null}})();
 const mikro=window.isSecureContext&&!!navigator.mediaDevices?.getUserMedia&&!!window.AudioWorkletNode;
 const merke={get:()=>{try{return Number(localStorage.fb_sprache)||0}catch{return 0}},set:n=>{try{localStorage.fb_sprache=n}catch{}}};
 const knoepfe=()=>document.querySelectorAll('[data-act=sprich]');
-const zeigen=()=>{const geht=claude||Browser&&!taste||ha||finger;knoepfe().forEach(b=>{const an=lauf?.knopf===b;b.hidden=!geht;b.setAttribute('aria-pressed',an);b.setAttribute('aria-label',an?'Aufnahme beenden':'Sprechen')})};
+const zeigen=()=>{const geht=claude||Browser&&!taste||ha||app||finger;knoepfe().forEach(b=>{const an=lauf?.knopf===b;b.hidden=!geht;b.setAttribute('aria-pressed',an);b.setAttribute('aria-label',an?'Aufnahme beenden':'Sprechen')})};
 const TASTATUR=(window.isSecureContext?'':'Ohne https ist das Mikrofon hier gesperrt. ')+'Tippe auf der Tastatur auf das Mikrofon und sprich.';
-const WARUM={still:'Ich habe nichts gehört. Tippe noch einmal und sprich dann.',nein:window.fully||window.parent?.fully?'Fully gibt das Mikrofon nicht frei. Schalte dort in den Web-Einstellungen den Mikrofonzugriff ein.':'Das Mikrofon ist nicht freigegeben. Erlaube es für diese Seite oder schreib deinen Text.',belegt:'Das Mikrofon ist gerade belegt oder nicht gefunden. Versuch es gleich noch einmal.',weg:'Die Spracheingabe war gerade nicht erreichbar. Tippe noch einmal auf das Mikrofon.'};
+const WARUM={still:'Ich habe nichts gehört. Tippe noch einmal und sprich dann.',nein:fully?'Fully gibt das Mikrofon nicht frei. Schalte dort unter Web Content Settings „Enable Microphone Access“ ein.':'Das Mikrofon ist nicht freigegeben. Erlaube es für diese Seite oder schreib deinen Text.',belegt:'Das Mikrofon ist gerade belegt oder nicht gefunden. Versuch es gleich noch einmal.',weg:'Die Spracheingabe war gerade nicht erreichbar. Tippe noch einmal auf das Mikrofon.'};
 
 function schreib(l){l.feld.value=(l.vorher+(l.vorher&&l.fest+l.teil?' ':'')+(l.fest+l.teil).trim()).slice(0,l.feld.maxLength>0?l.feld.maxLength:4000);l.feld.scrollTop=l.feld.scrollHeight;l.feld.dispatchEvent(new Event('input',{bubbles:true}))}
 /* Anhalten. Manche Geräte melden das Ende nie, dann beendet die Seite selbst, damit der Knopf nicht hängen bleibt */
@@ -43,7 +45,10 @@ function mitBrowser(l){
  r.onerror=e=>{fehler=e.error};
  /* In manchen Apps lehnt der Browser immer ab, deshalb gilt erst die zweite Ablehnung */
  r.onend=()=>{if(/not-allowed/.test(fehler)){/* Sofort abgelehnt heißt: Es kam gar keine Frage */const n=merke.get()+(fehler==='service-not-allowed'||finger&&Date.now()-start<400?2:1);merke.set(n);if(n>1)taste=true;
-   if(taste&&ha&&lauf===l){l.ab.forEach(f=>f());return mitHA(l)}return ende(l,finger?'taste':'nein')}
+   if(taste&&ha&&lauf===l){l.ab.forEach(f=>f());return mitHA(l)}
+   if(taste&&app&&lauf===l){ende(l,'selbst');return mitApp(l.feld)}
+   /* In Fully lässt es sich freischalten, deshalb dort jedes Mal neu versuchen */
+   if(fully){taste=false;merke.set(0);return ende(l,'nein')}return ende(l,finger?'taste':'nein')}
   ende(l,{'audio-capture':'belegt','no-speech':'still',aborted:'selbst',network:'weg','language-not-supported':'weg'}[fehler]||'')};
  try{r.start()}catch{ende(l,'weg')}}
 
@@ -67,9 +72,15 @@ async function mitHA(l){
   d=x;if(aus())return;puffer.splice(0).forEach(t=>d.sende(t));if(zu)d.ende();
  }catch(e){ende(l,{NotAllowedError:'nein',NotFoundError:'belegt',NotReadableError:'belegt',AbortError:'belegt'}[e?.name]||'weg')}}
 
+/* Die App legt ihr eigenes Fenster über die Seite. Jeder Satz kommt einzeln an, auch wenn jemand dort weiterspricht */
+async function mitApp({id}){
+ try{await app.start(t=>{/* Die Seite kann das Feld inzwischen neu gezeichnet haben */const feld=$(id);if(!t||!feld)return;const v=feld.value.trim();feld.value=(v+(v?' ':'')+t).slice(0,feld.maxLength>0?feld.maxLength:4000);feld.dispatchEvent(new Event('input',{bubbles:true}));FB.gesagt[feld.id]?.()})}
+ catch{FB.toast(WARUM.weg)}}
+
 A.sprich=b=>{
  if(lauf){const l=lauf;if(l.knopf===b)return halt(l);halt(l)}
  const feld=$(b.dataset.feld);if(!feld||feld.disabled||lauf)return;
+ if(app&&!claude&&(!window.isSecureContext||!ha&&(!Browser||taste)))return mitApp(feld);
  if(!claude&&!ha&&(!Browser||taste)){feld.focus();return FB.toast(TASTATUR)}
  lauf={knopf:b,feld,platz:feld.placeholder,vorher:feld.value.trim(),fest:'',teil:'',ab:[],uhr:0,halt(){}};feld.placeholder='Einen Moment …';zeigen();
  claude?mitClaude(lauf):Browser&&!taste?mitBrowser(lauf):mitHA(lauf)};
@@ -123,7 +134,7 @@ FB.gesprochen=(s,o={})=>{
  r=r.trim().replace(/[.!?]+$/,'');return teil&&!hatZeit?r+' '+teil:r};
 
 FB.spracheStart=async()=>{
- taste=merke.get()>1;zeigen();if(mikro)window.claude?.hoeren?.().then(h=>{ha=h;zeigen()}).catch(()=>{});const nimm=n=>Promise.resolve(window.claude?.use?.(n)).catch(()=>null);
+ taste=merke.get()>1;zeigen();window.claude?.appHoeren?.().then(x=>{app=x;zeigen()}).catch(()=>{});if(mikro)window.claude?.hoeren?.().then(h=>{ha=h;zeigen()}).catch(()=>{});const nimm=n=>Promise.resolve(window.claude?.use?.(n)).catch(()=>null);
  nimm('dictation').then(d=>{claude=d||null;zeigen()});
  const p=await nimm('permissions');try{if(p&&await p.state('speech')==='unavailable'){taste=true;zeigen()}}catch{}};
 }

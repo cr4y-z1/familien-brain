@@ -131,6 +131,16 @@ async def ws_termin(b: Brain, connection, msg) -> None:
         raise KIFehler("termin", str(e)) from e
 
 
+@websocket_api.websocket_command({vol.Required("type"): P + "diktat", vol.Required("kennung"): vol.All(str, vol.Length(min=8, max=80))})
+@websocket_api.async_response
+@_mit_brain
+def ws_diktat(b: Brain, connection, msg) -> None:
+    """Auf Text aus der Spracheingabe der Home-Assistant-App warten."""
+    if b.diktat is None:
+        raise KIFehler("nicht_da", "Home Assistant hat keinen Sprachassistenten")
+    connection.subscriptions[msg["id"]] = b.diktat.warte(connection.user.id, msg["kennung"], lambda x: connection.send_message(websocket_api.event_message(msg["id"], x)))
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): P + "ki",
@@ -207,5 +217,5 @@ def ws_ki_werkzeug(b: Brain, connection, msg) -> None:
 @callback
 def einrichten(hass: HomeAssistant) -> None:
     """Befehle anmelden."""
-    for f in (ws_info, ws_subscribe, ws_set, ws_update, ws_delete, ws_add, ws_aufgabe, ws_termin, ws_ki, ws_ki_werkzeug):
+    for f in (ws_info, ws_subscribe, ws_set, ws_update, ws_delete, ws_add, ws_aufgabe, ws_termin, ws_diktat, ws_ki, ws_ki_werkzeug):
         websocket_api.async_register_command(hass, f)

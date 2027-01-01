@@ -1,7 +1,7 @@
 {
   "domain": "familien_brain",
   "name": "Familien Brain",
-  "after_dependencies": ["calendar", "mobile_app", "notify", "todo", "weather"],
+  "after_dependencies": ["assist_pipeline", "calendar", "conversation", "mobile_app", "notify", "todo", "weather"],
   "codeowners": ["@cr4y-z1"],
   "config_flow": true,
   "dependencies": ["file_upload", "frontend", "http", "panel_custom", "websocket_api"],
@@ -11,5 +11,5 @@
   "issue_tracker": "https://github.com/cr4y-z1/familien-brain/issues",
   "requirements": ["anthropic>=0.120.0", "openai>=2.0.0"],
   "single_config_entry": true,
-  "version": "1.7.1"
+  "version": "1.8.0"
 }

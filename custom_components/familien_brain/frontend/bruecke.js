@@ -71,8 +71,10 @@ const downloads={async save({filename,data}){const f=new File([data],filename,{t
  const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}};
 /* Spracherkennung aus einem Sprachassistenten von Home Assistant, nur der Schritt Sprache zu Text. null, wenn keiner Deutsch versteht.
    Speech-to-Phrase kennt nur feste Sätze und taugt nicht zum Diktieren */
+const assistenten=async()=>{const r=await V().sendMessagePromise({type:'assist_pipeline/pipeline/list'}),alle=(r.pipelines||[]).filter(p=>p.stt_engine&&!/phrase/i.test(p.stt_engine)&&/^de/i.test(p.stt_language||p.language||''));
+ return{alle,p:alle.find(p=>p.id===r.preferred_pipeline)||alle[0]}};
 const hoeren=async()=>{
- const r=await V().sendMessagePromise({type:'assist_pipeline/pipeline/list'}),alle=(r.pipelines||[]).filter(p=>p.stt_engine&&!/phrase/i.test(p.stt_engine)&&/^de/i.test(p.stt_language||p.language||'')),p=alle.find(p=>p.id===r.preferred_pipeline)||alle[0];
+ const{p}=await assistenten();
  return p?{start:(rate,{text,fehler:schief})=>new Promise((ok,nein)=>{
   const v=V(),s=v.socket;let nr=null,ab=null,fertig=false;
   const schluss=(f,x)=>{if(fertig)return;fertig=true;v.removeEventListener('disconnected',weg);f?.(x)},weg=()=>{schluss(schief,'verbindung');nein({code:'verbindung'})};
@@ -84,7 +86,19 @@ const hoeren=async()=>{
    else if(e.type==='stt-end')schluss(text,String(e.data.stt_output?.text||'').trim());
    else if(e.type==='error'){schluss(schief,e.data.code);nein({code:e.data.code})}
   },{type:'assist_pipeline/run',start_stage:'stt',end_stage:'stt',pipeline:p.id,input:{sample_rate:Math.round(rate),no_vad:true},timeout:90},{resubscribe:false}).then(f=>{ab=f;if(fertig)f().catch?.(()=>{})},e=>{schluss();nein(e)})})}:null};
+/* Spracheingabe der Home-Assistant-App (iPhone, iPad, Android). Sie darf das Mikrofon auch dann benutzen, wenn die Seite über http läuft.
+   Dafür braucht es in Home Assistant einen Assistenten, der das Gesagte hierher gibt (../diktat.py). Anlegen darf ihn nur ein Administrator; er hat keine Stimme, damit niemand die Bestätigung vorliest */
+const appHoeren=async()=>{
+ const e=wirt.hass.auth?.external,agent=info.diktat;if(!e?.config?.hasAssist||!agent)return null;
+ const{alle,p}=await assistenten();let eigen=alle.find(x=>x.conversation_engine===agent);
+ if(!eigen&&p&&wirt.hass.user?.is_admin)eigen=await V().sendMessagePromise({type:'assist_pipeline/pipeline/create',name:'Familien Brain Diktat',language:'de',conversation_engine:agent,conversation_language:'de',stt_engine:p.stt_engine,stt_language:p.stt_language||p.language,tts_engine:null,tts_language:null,tts_voice:null,wake_word_entity:null,wake_word_id:null});
+ if(!eigen)return null;let ab=null;
+ return{start:async text=>{
+  ab?.().catch?.(()=>{});ab=null;let nr=-1;const kennung=Math.random().toString(36).slice(2)+Date.now();
+  /* Nach einem Verbindungsabbruch meldet sich das Abo neu an und bekommt Verpasstes noch einmal */
+  ab=await V().subscribeMessage(x=>{if(x.nr>nr){nr=x.nr;text(x.text)}},{type:P+'diktat',kennung});
+  e.fireMessage({type:'assist/show',payload:{pipeline_id:eigen.id,start_listening:true}})}}};
 const teile={db,assets,comments,downloads,sample:info.ki?sample:null};
-window.claude={info,hoeren,use:async n=>teile[n]??null,aufgabe,termin:x=>ruf('termin',x),menue:()=>wirt.menue(),start:()=>wirt.start(),blob:id=>'/api/familien_brain/bild/'+encodeURIComponent(id)+'?t='+encodeURIComponent(wirt.info?.schluessel||'')};
+window.claude={info,hoeren,appHoeren,use:async n=>teile[n]??null,aufgabe,termin:x=>ruf('termin',x),menue:()=>wirt.menue(),start:()=>wirt.start(),blob:id=>'/api/familien_brain/bild/'+encodeURIComponent(id)+'?t='+encodeURIComponent(wirt.info?.schluessel||'')};
 }
 }

@@ -60,6 +60,7 @@ class Brain:
         self.kalender = auswahl(hass, entry, "calendar")
         self.kalender_schloss = asyncio.Lock()
         self.listen = Listen(self)
+        self.diktat = None
 
     def laeden(self) -> list[dict[str, Any]]:
         """Läden aus der letzten Datei von GitHub, davor die bisher eingerichteten oder die üblichen."""
@@ -88,7 +89,7 @@ class Brain:
         o, ki = self.entry.options, self.ki
         return {
             "version": self.version, "ki": {"anbieter": ki.name, "modell": ki.modell} if ki else None, "laeden": self.laeden(), "github": bool(o.get("github")), "post": bool(o.get("post")), "kalender": bool(o.get("kalender") or self.kalender),
-            "bericht": bool((o.get("bericht") or {}).get("ziele")), "schluessel": self.schluessel,
+            "bericht": bool((o.get("bericht") or {}).get("ziele")), "schluessel": self.schluessel, "diktat": self.entry.entry_id if self.diktat else None,
         }
 
     def satz(self, e: KIFehler) -> str:
@@ -180,6 +181,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             embed_iframe=False, require_admin=False, config={"app": f"/{DOMAIN}_app/{version}/index.html"},
         )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # Ohne Sprachassistenten in Home Assistant bleibt es bei den anderen Wegen zu diktieren
+    if {"conversation", "assist_pipeline"} <= hass.config.components:
+        from .diktat import starte  # noqa: PLC0415
+
+        b.diktat = starte(hass, entry)
     b.aufgaben.plane()
     # Direkt nach dem Eintragen des Repositorys einmal holen, nicht erst in der nächsten Nacht
     if not b.aufgaben.bereit("abruf") and not b.speicher.einstellung("angebote_import").get("at"):
