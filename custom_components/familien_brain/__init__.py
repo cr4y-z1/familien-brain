@@ -196,12 +196,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     b.listen.starte()
     entry.async_on_unload(b.listen.halt)
     b.zettel.starte()
+    zettel = b.zettel.aktiv
     entry.async_on_unload(b.zettel.halt)
 
     @callback
     def neu_waehlen(*_: Any) -> None:
         """Ohne eigene Auswahl kommen neue Kalender und Listen von selbst dazu."""
-        if auswahl(hass, entry, "calendar") != b.kalender or auswahl(hass, entry, "todo") != b.listen.listen:
+        if auswahl(hass, entry, "calendar") != b.kalender or auswahl(hass, entry, "todo") != b.listen.listen or b.zettel.aktiv != zettel:
             hass.config_entries.async_schedule_reload(entry.entry_id)
 
     entry.async_on_unload(hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, neu_waehlen))

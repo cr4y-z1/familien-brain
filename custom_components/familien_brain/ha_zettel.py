@@ -1,6 +1,6 @@
 """Den Einkaufszettel mit Überschriften in eine andere To-do-Liste übertragen, zum Beispiel in eine Liste der iCloud-Integration.
 
-Quelle ist die Liste „Einkauf“ (todo.py), Haken und neue Artikel kommen von drüben zurück. Die Zielliste kann nur anhängen: Passt die Reihenfolge nicht mehr,
+Ist ein Ziel gewählt, gibt es die Liste „Einkauf“ (todo.py) in Home Assistant nicht mehr; sie dient hier nur noch dazu, Reihenfolge und Überschriften zu berechnen. Haken und neue Artikel kommen von drüben zurück. Die Zielliste kann nur anhängen: Passt die Reihenfolge nicht mehr,
 werden alle Einträge ab dieser Stelle gelöscht und neu angelegt. Die iCloud-Integration blendet Erledigtes aus, ein verschwundener Eintrag gilt deshalb als abgehakt.
 
 Stand in settings/einkauf_ziel: r Registry-Kennung des Ziels; l Einträge in der Reihenfolge ihrer Anlage {k: Kennung hier, u: uid drüben, leer bis sie bekannt ist, t: Titel, at};
@@ -25,7 +25,7 @@ from homeassistant.helpers.event import async_call_later, async_track_state_chan
 from . import eintraege
 from .const import DOMAIN, LOGGER
 from .hilfen import ms
-from .todo import KOEPFE, kern
+from .todo import KOEPFE, Einkauf, kern
 
 if TYPE_CHECKING:
     from . import Brain
@@ -54,6 +54,7 @@ class Uebertrag:
         """Ziel lesen."""
         self.b, self.hass, self.s = b, b.hass, b.speicher
         self.ziel: str = (b.entry.options.get("einkauf") or {}).get("liste") or ""
+        self._quelle = Einkauf(b, "einkauf")
         self._ab: list[Any] = []
         self._abo: tuple[TodoListEntity, Any] | None = None
         self._bald: Any = None
@@ -68,8 +69,10 @@ class Uebertrag:
     def _dort(self) -> TodoListEntity | None:
         return self._entitaet(er.async_resolve_entity_id(er.async_get(self.hass), self.ziel))
 
-    def _hier(self) -> TodoListEntity | None:
-        return self._entitaet(er.async_get(self.hass).async_get_entity_id("todo", DOMAIN, f"{DOMAIN}_einkauf"))
+    @property
+    def aktiv(self) -> bool:
+        """Gibt es die gewählte Zielliste?"""
+        return bool(self.ziel and er.async_resolve_entity_id(er.async_get(self.hass), self.ziel))
 
     @callback
     def starte(self) -> None:
@@ -130,9 +133,9 @@ class Uebertrag:
         if z != self.s.einstellung(STAND):
             self.s.setze("settings", STAND, {"r": z["r"], "l": [dict(r) for r in z["l"]], "weg": dict(z["weg"])})
 
-    @staticmethod
-    def _soll(hier: TodoListEntity) -> list[tuple[str, str]]:
-        return [(kern(x.uid), _titel(x)) for x in hier.todo_items or [] if _offen(x)]
+    def _soll(self) -> list[tuple[str, str]]:
+        self._quelle.aktualisiere()
+        return [(kern(x.uid), _titel(x)) for x in self._quelle.todo_items or [] if _offen(x)]
 
     @staticmethod
     def _fremd(z: dict[str, Any], dort: TodoListEntity) -> list[TodoItem]:
@@ -140,11 +143,11 @@ class Uebertrag:
         da = {r["u"] for r in z["l"]}
         return [x for x in dort.todo_items or [] if x.uid and x.uid not in da and _offen(x) and (x.uid not in z["weg"] or ms() - z["weg"][x.uid][1] > VERZUG)]
 
-    def _gleich(self, hier: TodoListEntity, dort: TodoListEntity) -> bool:
+    def _gleich(self, dort: TodoListEntity) -> bool:
         """Steht drüben genau das, was hier steht?"""
         z = self._stand()
         offen = {x.uid: _titel(x) for x in dort.todo_items or [] if _offen(x)}
-        return [(r["k"], r["t"]) for r in z["l"]] == self._soll(hier) and all(offen.get(r["u"]) == r["t"] for r in z["l"]) and not self._fremd(z, dort)
+        return [(r["k"], r["t"]) for r in z["l"]] == self._soll() and all(offen.get(r["u"]) == r["t"] for r in z["l"]) and not self._fremd(z, dort)
 
     async def _frisch(self, dort: TodoListEntity) -> bool:
         """Den Stand drüben jetzt abrufen, nicht erst beim nächsten Takt."""
@@ -161,24 +164,24 @@ class Uebertrag:
             return
         nach: float | None = None
         async with self._schloss:
-            hier, dort = self._hier(), self._dort()
-            if hier is None or dort is None or self._gleich(hier, dort):
+            dort = self._dort()
+            if dort is None or self._gleich(dort):
                 return
             z = self._stand()
             try:
                 if await self._frisch(dort):
-                    nach = await self._lauf(z, hier, dort)
+                    nach = await self._lauf(z, dort)
             except (HomeAssistantError, vol.Invalid) as f:
                 LOGGER.warning("Einkaufszettel übertragen: %s", f)
                 nach = 300
             finally:
                 self._merke(z)
-        if nach is None and (hier := self._hier()) and (dort := self._dort()) and not self._gleich(hier, dort):
+        if nach is None and (dort := self._dort()) and not self._gleich(dort):
             nach = SAMMELN
         if nach is not None and self._ab:
             self.bald(nach)
 
-    async def _lauf(self, z: dict[str, Any], hier: TodoListEntity, dort: TodoListEntity) -> float | None:
+    async def _lauf(self, z: dict[str, Any], dort: TodoListEntity) -> float | None:
         """Erst holen, was sich drüben getan hat, dann hinüberbringen. Liefert, wann es weitergehen soll."""
         self._ordne_zu(z, dort)
         if any(r["u"] and r["u"] not in {x.uid for x in dort.todo_items or []} for r in z["l"]) and not await self._frisch(dort):
@@ -191,12 +194,12 @@ class Uebertrag:
                 self._leer = self._leer or ms()
                 return 240
         self._leer = 0
-        await self._holen(z, da, hier)
+        await self._holen(z, da)
         for x in self._fremd(z, dort):
             await self._fremdes(z, x)
         if any(not r["u"] for r in z["l"]):
             return 60
-        return await self._bringen(z, hier)
+        return await self._bringen(z)
 
     def _ordne_zu(self, z: dict[str, Any], dort: TodoListEntity) -> None:
         """uid zu den neu angelegten Einträgen finden; das Anlegen selbst liefert keine."""
@@ -207,7 +210,7 @@ class Uebertrag:
             elif ms() - r["at"] > VERLOREN:
                 z["l"].remove(r)
 
-    async def _holen(self, z: dict[str, Any], da: dict[str | None, TodoItem], hier: TodoListEntity) -> None:
+    async def _holen(self, z: dict[str, Any], da: dict[str | None, TodoItem]) -> None:
         """Haken und neue Namen von drüben übernehmen."""
         for r in [r for r in z["l"] if r["u"]]:
             x = da.get(r["u"])
@@ -215,14 +218,14 @@ class Uebertrag:
                 z["l"].remove(r)
                 z["weg"][r["u"]] = [r["k"], ms()]
                 if r["k"].startswith("#"):
-                    await hier.async_update_todo_item(TodoItem(uid=r["k"], summary=r["t"], status=TodoItemStatus.COMPLETED))
+                    await self._quelle.async_update_todo_item(TodoItem(uid=r["k"], summary=r["t"], status=TodoItemStatus.COMPLETED))
                 elif (self.s.hole("extras", r["k"]) or {"done": True}).get("done") is not True:
                     self.s.aendere("extras", r["k"], {"done": True})
             elif (t := _titel(x)) and t != r["t"]:
                 r["t"] = t
                 e = self.s.hole("extras", r["k"])
                 if e and not e.get("done"):
-                    await hier.async_update_todo_item(TodoItem(uid=r["k"], summary=t, status=TodoItemStatus.NEEDS_ACTION))
+                    await self._quelle.async_update_todo_item(TodoItem(uid=r["k"], summary=t, status=TodoItemStatus.NEEDS_ACTION))
 
     async def _fremdes(self, z: dict[str, Any], x: TodoItem) -> None:
         """Ein Eintrag, der hier fehlt: drüben ergänzt, drüben wieder geöffnet oder ein Rest von uns."""
@@ -237,9 +240,9 @@ class Uebertrag:
             return
         z["l"].append({"k": k, "u": x.uid, "t": t, "at": ms()})
 
-    async def _bringen(self, z: dict[str, Any], hier: TodoListEntity) -> float | None:
+    async def _bringen(self, z: dict[str, Any]) -> float | None:
         """Die Zielliste auf den Stand von hier bringen."""
-        soll = self._soll(hier)
+        soll = self._soll()
         titel, platz = dict(soll), {r["k"]: i for i, r in enumerate(z["l"])}
         # So weit stimmt die Reihenfolge noch
         bleibt: set[str] = set()

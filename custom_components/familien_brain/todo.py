@@ -15,6 +15,7 @@ import unicodedata
 from homeassistant.components.todo import TodoItem, TodoItemStatus, TodoListEntity, TodoListEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_call_later
 
@@ -40,8 +41,13 @@ def _abc(x: dict[str, Any]) -> str:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddConfigEntryEntitiesCallback) -> None:
-    """Listen anlegen."""
+    """Liste anlegen. Geht der Zettel direkt in eine andere Liste, wäre sie dort nur doppelt und entfällt."""
     b = hass.data[DOMAIN]
+    if b.zettel.aktiv:
+        r = er.async_get(hass)
+        if e := r.async_get_entity_id("todo", DOMAIN, f"{DOMAIN}_einkauf"):
+            r.async_remove(e)
+        return
     add([Einkauf(b, "einkauf")])
 
 

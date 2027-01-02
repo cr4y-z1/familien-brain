@@ -280,3 +280,39 @@ async def test_alte_ueberschriften(hass, brain, dort, monkeypatch):
     assert dort.offen() == ["_____ Obst & Gemüse", "Apfel"]
     assert list(dort.apple) == vorher
     assert len(brain.speicher.alle("extras")) == 1
+
+
+async def test_ohne_zwischenliste(hass, brain):
+    """Mit Ziel verschwindet die Liste „Einkauf“, ohne Ziel kommt sie wieder; drüben Vorhandenes bleibt stehen."""
+    r = er.async_get(hass)
+
+    def eigene():
+        return r.async_get_entity_id("todo", DOMAIN, f"{DOMAIN}_einkauf")
+
+    # Stand wie in 1.10.1: beide Listen da, alles schon übertragen
+    eintraege.zettel(brain.speicher, "Apfel")
+    quelle = [(x.uid[9:], x.summary) for x in hass.data[DATA_COMPONENT].get_entity(eigene()).todo_items]
+    x = ICloud()
+    await hass.data[DATA_COMPONENT].async_add_entities([x])
+    i = r.async_get(x.entity_id).id
+    stand = [{"k": k, "u": x.neu(t), "t": t, "at": 0} for k, t in quelle]
+    await x.hole()
+    brain.speicher.setze("settings", "einkauf_ziel", {"r": i, "l": stand, "weg": {}})
+    vorher = dict(x.apple)
+    hass.config_entries.async_update_entry(brain.entry, options={"einkauf": {"liste": i}})
+    await hass.async_block_till_done()
+    assert eigene() is None
+    await lauf(hass)
+    assert x.apple == vorher
+    hass.config_entries.async_update_entry(brain.entry, options={})
+    await hass.async_block_till_done()
+    assert eigene()
+    assert [(e.uid[9:], e.summary) for e in hass.data[DATA_COMPONENT].get_entity(eigene()).todo_items] == quelle
+    hass.config_entries.async_update_entry(brain.entry, options={"einkauf": {"liste": i}})
+    await hass.async_block_till_done()
+    await lauf(hass)
+    assert x.apple == vorher and len(brain.speicher.alle("extras")) == 1
+    # Die Zielliste gibt es nicht mehr
+    r.async_remove(x.entity_id)
+    await hass.async_block_till_done()
+    assert eigene()
