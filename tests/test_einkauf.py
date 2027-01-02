@@ -49,7 +49,7 @@ async def test_reihenfolge(hass, brain, liste):
     eintraege.zettel(s, "Joghurt")
     eintraege.zettel(s, "Äpfel", "1 kg")
     a.abgleich()
-    assert a.offen() == ["### Obst & Gemüse", "1 kg Äpfel", "### Kühlregal", "Joghurt"]
+    assert a.offen() == ["_____ Obst & Gemüse", "1 kg Äpfel", "_____ Kühlregal", "Joghurt"]
     vorher = set(a.dort())
     eintraege.zettel(s, "Zucker")
     a.abgleich()
@@ -57,11 +57,11 @@ async def test_reihenfolge(hass, brain, liste):
     eintraege.zettel(s, "Wasser")
     eintraege.zettel(s, "Butter")
     a.abgleich()
-    soll = ["### Getränke", "Wasser", "### Obst & Gemüse", "1 kg Äpfel", "### Kühlregal", "Butter", "Joghurt", "### Gewürze, Öl & Backen", "Zucker"]
+    soll = ["_____ Getränke", "Wasser", "_____ Obst & Gemüse", "1 kg Äpfel", "_____ Kühlregal", "Butter", "Joghurt", "_____ Gewürze, Öl & Backen", "Zucker"]
     assert a.offen() == soll == [t for t, _ in a.dort().values()]
     s.setze("settings", "household", {"order": ["Obst & Gemüse", "Getränke"]})
     a.abgleich()
-    assert a.offen()[:3] == ["### Obst & Gemüse", "1 kg Äpfel", "### Getränke"]
+    assert a.offen()[:3] == ["_____ Obst & Gemüse", "1 kg Äpfel", "_____ Getränke"]
     assert a.offen() == [t for t, _ in a.dort().values()]
 
 
@@ -74,7 +74,7 @@ async def test_abhaken(hass, brain, liste):
     assert joghurt not in a.dort()
     await hass.data[DATA_COMPONENT].get_entity(liste).async_update_todo_item(TodoItem(uid=joghurt, summary="Joghurt", status=TodoItemStatus.COMPLETED))
     assert s.hole("extras", i)["done"]
-    assert list(a.dort().values()) == [("### Obst & Gemüse", False), ("Apfel", False), ("Joghurt", True)]
+    assert list(a.dort().values()) == [("_____ Obst & Gemüse", False), ("Apfel", False), ("Joghurt", True)]
     assert all("#" not in x["name"] for x in s.alle("extras"))
 
 
@@ -82,15 +82,15 @@ async def test_ueberschrift(hass, brain, liste):
     """Überschriften lassen sich abhaken und löschen, kommen nie als Artikel zurück und gehen wieder auf, wenn sie neu einsortiert werden."""
     s, a = brain.speicher, Apple(hass, liste)
     eintraege.zettel(s, "Joghurt")
-    await ruf(hass, liste, "update_item", item="### Kühlregal", status="completed")
-    assert list(a.dort().values()) == [("### Kühlregal", True), ("Joghurt", False)]
+    await ruf(hass, liste, "update_item", item="_____ Kühlregal", status="completed")
+    assert list(a.dort().values()) == [("_____ Kühlregal", True), ("Joghurt", False)]
     eintraege.zettel(s, "Zucker")
-    assert list(a.dort().values())[0] == ("### Kühlregal", True)
+    assert list(a.dort().values())[0] == ("_____ Kühlregal", True)
     eintraege.zettel(s, "Apfel")
-    assert ("### Kühlregal", False) in a.dort().values()
-    await ruf(hass, liste, "remove_item", item=["### Kühlregal"])
-    assert "### Kühlregal" not in [t for t, _ in a.dort().values()]
-    await ruf(hass, liste, "add_item", item="### Kühlregal")
+    assert ("_____ Kühlregal", False) in a.dort().values()
+    await ruf(hass, liste, "remove_item", item=["_____ Kühlregal"])
+    assert "_____ Kühlregal" not in [t for t, _ in a.dort().values()]
+    await ruf(hass, liste, "add_item", item="_____ Kühlregal")
     assert len(s.alle("extras")) == 3
 
 
@@ -105,7 +105,7 @@ async def test_von_apple(hass, brain, liste):
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
     await hass.async_block_till_done()
     a.abgleich()
-    assert a.offen() == ["### Obst & Gemüse", "Apfel", "### Kühlregal", "Joghurt"]
+    assert a.offen() == ["_____ Obst & Gemüse", "Apfel", "_____ Kühlregal", "Joghurt"]
 
 
 async def test_neustart(hass, brain, liste):

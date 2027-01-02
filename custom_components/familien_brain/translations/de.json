@@ -200,7 +200,7 @@
       },
       "einkauf": {
         "title": "Einkaufszettel übertragen",
-        "description": "Überträgt von Hand ergänzte Artikel mit Überschriften wie „### Obst & Gemüse“ in eine andere To-do-Liste, zum Beispiel in eine Erinnerungsliste der iCloud-Integration. Haken und neue Artikel kommen von dort zurück. Lege dafür in Apple Erinnerungen eine eigene, leere Liste vom Typ Standard an; sie erscheint hier nach etwa fünf Minuten.",
+        "description": "Überträgt von Hand ergänzte Artikel mit Überschriften wie „_____ Obst & Gemüse“ in eine andere To-do-Liste, zum Beispiel in eine Erinnerungsliste der iCloud-Integration. Haken und neue Artikel kommen von dort zurück. Lege dafür in Apple Erinnerungen eine eigene, leere Liste vom Typ Standard an; sie erscheint hier nach etwa fünf Minuten.",
         "data": {
           "liste": "Zielliste"
         },

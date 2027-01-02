@@ -13,7 +13,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.familien_brain import eintraege, ha_zettel
+from custom_components.familien_brain import eintraege, ha_zettel, todo
 from custom_components.familien_brain.const import DOMAIN
 from custom_components.familien_brain.ha_wahl import auswahl
 
@@ -90,13 +90,13 @@ async def test_uebertragen(hass, brain, dort):
     eintraege.zettel(s, "Joghurt")
     eintraege.zettel(s, "Apfel", "1 kg")
     await lauf(hass)
-    assert dort.offen() == ["### Obst & Gemüse", "1 kg Apfel", "### Kühlregal", "Joghurt"]
+    assert dort.offen() == ["_____ Obst & Gemüse", "1 kg Apfel", "_____ Kühlregal", "Joghurt"]
     n, apfel = dort.ruft, dort.uid("1 kg Apfel")
     await lauf(hass)
     assert dort.ruft == n
     eintraege.zettel(s, "Butter")
     await lauf(hass)
-    assert dort.offen() == ["### Obst & Gemüse", "1 kg Apfel", "### Kühlregal", "Butter", "Joghurt"]
+    assert dort.offen() == ["_____ Obst & Gemüse", "1 kg Apfel", "_____ Kühlregal", "Butter", "Joghurt"]
     assert dort.uid("1 kg Apfel") == apfel
     assert len(s.alle("extras")) == 3
     assert not any(x.get("done") for x in s.alle("extras"))
@@ -111,14 +111,14 @@ async def test_haken(hass, brain, dort):
     await dort.hole()
     await lauf(hass)
     assert s.hole("extras", i)["done"] and not s.hole("extras", j)["done"]
-    assert dort.offen() == ["### Obst & Gemüse", "Apfel"]
+    assert dort.offen() == ["_____ Obst & Gemüse", "Apfel"]
     u = dort.uid("Apfel")
     s.aendere("extras", j, {"done": True})
     await lauf(hass)
     assert dort.apple == {**dort.apple, u: ["Apfel", True]} and dort.offen() == []
     s.aendere("extras", j, {"done": False})
     await lauf(hass)
-    assert dort.offen() == ["### Obst & Gemüse", "Apfel"]
+    assert dort.offen() == ["_____ Obst & Gemüse", "Apfel"]
 
 
 async def test_haken_vor_umbau(hass, brain, dort):
@@ -131,7 +131,7 @@ async def test_haken_vor_umbau(hass, brain, dort):
     eintraege.zettel(s, "Apfel")
     await lauf(hass)
     assert s.hole("extras", i)["done"]
-    assert dort.offen() == ["### Obst & Gemüse", "Apfel", "### Kühlregal", "Butter"]
+    assert dort.offen() == ["_____ Obst & Gemüse", "Apfel", "_____ Kühlregal", "Butter"]
 
 
 async def test_von_drueben(hass, brain, dort, uhr):
@@ -144,7 +144,7 @@ async def test_von_drueben(hass, brain, dort, uhr):
     await dort.hole()
     await lauf(hass)
     assert s.hole("extras", i)["name"] == "Skyr" and s.hole("extras", i)["qty"] == "2"
-    assert dort.offen() == ["### Obst & Gemüse", "Apfel", "### Kühlregal", "2 Skyr"]
+    assert dort.offen() == ["_____ Obst & Gemüse", "Apfel", "_____ Kühlregal", "2 Skyr"]
     assert len(s.alle("extras")) == 2
     u = dort.uid("2 Skyr")
     dort.apple[u][1] = True
@@ -156,11 +156,11 @@ async def test_von_drueben(hass, brain, dort, uhr):
     await dort.hole()
     await lauf(hass)
     assert not s.hole("extras", i)["done"]
-    assert dort.offen() == ["### Obst & Gemüse", "Apfel", "### Kühlregal", "2 Skyr"]
-    dort.apple[dort.uid("### Obst & Gemüse")][1] = True
+    assert dort.offen() == ["_____ Obst & Gemüse", "Apfel", "_____ Kühlregal", "2 Skyr"]
+    dort.apple[dort.uid("_____ Obst & Gemüse")][1] = True
     await dort.hole()
     await lauf(hass)
-    assert dort.offen() == ["Apfel", "### Kühlregal", "2 Skyr"]
+    assert dort.offen() == ["Apfel", "_____ Kühlregal", "2 Skyr"]
 
 
 async def test_stoerung(hass, brain, dort, uhr):
@@ -175,16 +175,16 @@ async def test_stoerung(hass, brain, dort, uhr):
     dort.kaputt = False
     uhr.v += 130_000
     await lauf(hass)
-    soll = ["### Obst & Gemüse", "Apfel", "### Kühlregal", "Butter", "Joghurt"]
+    soll = ["_____ Obst & Gemüse", "Apfel", "_____ Kühlregal", "Butter", "Joghurt"]
     assert dort.offen() == soll
     # Neues taucht erst später auf
     eintraege.zettel(s, "Zucker")
     dort.fehlt = {f"U{i}" for i in range(20, 60)} | {f"U{max(int(u[1:]) for u in dort.apple) + k}" for k in (1, 2)}
     await lauf(hass)
-    assert dort.offen() == [*soll, "### Gewürze, Öl & Backen", "Zucker"]
+    assert dort.offen() == [*soll, "_____ Gewürze, Öl & Backen", "Zucker"]
     dort.fehlt = set()
     await lauf(hass)
-    assert dort.offen() == [*soll, "### Gewürze, Öl & Backen", "Zucker"]
+    assert dort.offen() == [*soll, "_____ Gewürze, Öl & Backen", "Zucker"]
     # Auf einmal ist alles weg
     dort.fehlt = set(dort.apple)
     await dort.hole()
@@ -193,7 +193,7 @@ async def test_stoerung(hass, brain, dort, uhr):
     dort.fehlt = set()
     await dort.hole()
     await lauf(hass)
-    assert dort.offen() == [*soll, "### Gewürze, Öl & Backen", "Zucker"]
+    assert dort.offen() == [*soll, "_____ Gewürze, Öl & Backen", "Zucker"]
     assert len(s.alle("extras")) == 4
 
 
@@ -229,7 +229,7 @@ async def test_einrichten(hass, brain):
     assert hass.data[DOMAIN].zettel.ziel == er.async_get(hass).async_get(x.entity_id).id
     eintraege.zettel(brain.speicher, "Apfel")
     await lauf(hass)
-    assert x.offen() == ["### Obst & Gemüse", "Apfel"]
+    assert x.offen() == ["_____ Obst & Gemüse", "Apfel"]
     assert (await waehle({"liste": x.entity_id}))["type"] is FlowResultType.CREATE_ENTRY
     assert (await waehle({}))["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
@@ -258,7 +258,25 @@ async def test_von_selbst(hass, brain, dort, freezer):
     await warte(3, 20)
     eintraege.zettel(brain.speicher, "Apfel")
     await warte(3, 20)
-    assert dort.offen() == ["### Obst & Gemüse", "Apfel"]
+    assert dort.offen() == ["_____ Obst & Gemüse", "Apfel"]
     n = dort.ruft
     await warte(10, 60)
     assert dort.ruft == n
+
+
+async def test_alte_ueberschriften(hass, brain, dort, monkeypatch):
+    """Überschriften mit ### werden umbenannt, Reste verschwinden, nichts davon wird ein Artikel."""
+    monkeypatch.setattr(todo, "KOPF", "###")
+    eintraege.zettel(brain.speicher, "Apfel")
+    await lauf(hass)
+    vorher = list(dort.apple)
+    assert dort.offen() == ["### Obst & Gemüse", "Apfel"]
+    monkeypatch.undo()
+    assert await hass.config_entries.async_reload(brain.entry.entry_id)
+    await hass.async_block_till_done()
+    dort.neu("### Kühlregal")
+    await dort.hole()
+    await lauf(hass)
+    assert dort.offen() == ["_____ Obst & Gemüse", "Apfel"]
+    assert list(dort.apple) == vorher
+    assert len(brain.speicher.alle("extras")) == 1

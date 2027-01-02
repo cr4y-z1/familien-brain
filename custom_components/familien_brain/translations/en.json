@@ -200,7 +200,7 @@
       },
       "einkauf": {
         "title": "Transfer shopping list",
-        "description": "Transfers manually added items with headings such as “### Obst & Gemüse” to another to-do list, for example a Reminders list of the iCloud integration. Ticks and new items come back. Create a separate, empty list of type Standard in Apple Reminders; it shows up here after about five minutes.",
+        "description": "Transfers manually added items with headings such as “_____ Obst & Gemüse” to another to-do list, for example a Reminders list of the iCloud integration. Ticks and new items come back. Create a separate, empty list of type Standard in Apple Reminders; it shows up here after about five minutes.",
         "data": {
           "liste": "Target list"
         },

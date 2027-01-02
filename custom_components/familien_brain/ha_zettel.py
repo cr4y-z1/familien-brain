@@ -25,7 +25,7 @@ from homeassistant.helpers.event import async_call_later, async_track_state_chan
 from . import eintraege
 from .const import DOMAIN, LOGGER
 from .hilfen import ms
-from .todo import KOPF, kern
+from .todo import KOEPFE, kern
 
 if TYPE_CHECKING:
     from . import Brain
@@ -227,7 +227,7 @@ class Uebertrag:
     async def _fremdes(self, z: dict[str, Any], x: TodoItem) -> None:
         """Ein Eintrag, der hier fehlt: drüben ergänzt, drüben wieder geöffnet oder ein Rest von uns."""
         k, t = (z["weg"].pop(x.uid) or [""])[0] if x.uid in z["weg"] else None, _titel(x)
-        if k is None and t and not t.startswith(KOPF):
+        if k is None and t and not t.startswith(KOEPFE):
             k = eintraege.zettel(self.s, t).split("/", 1)[1]
         elif k and not k.startswith("#") and (self.s.hole("extras", k) or {}).get("done") and all(r["k"] != k for r in z["l"]):
             self.s.aendere("extras", k, {"done": False})

@@ -1,6 +1,6 @@
 """Der von Hand geführte Teil des Einkaufszettels als Liste. To-dos liegen in den Listen von Home Assistant (ha_listen.py).
 
-Die Liste ist für die Übergabe an Apple Erinnerungen gebaut: Vor jeder Abteilung steht ein Eintrag „### Name“, in der Reihenfolge des Markts. In der App gibt es diese Einträge nicht.
+Die Liste ist für die Übergabe an Apple Erinnerungen gebaut: Vor jeder Abteilung steht ein Eintrag „_____ Name“, in der Reihenfolge des Markts. In der App gibt es diese Einträge nicht.
 Erinnerungen kennt keine Reihenfolge von außen und hängt Neues hinten an; die App von Home Assistant legt Neues nach uid sortiert an. Deshalb beginnt jede uid mit einer laufenden Nummer,
 die über die Liste hinweg steigt. Kommt etwas dazwischen, bekommen dieser und alle folgenden Einträge neue Nummern und werden dadurch in der richtigen Reihenfolge neu angelegt.
 """
@@ -24,7 +24,9 @@ from .eintraege import SECT
 from .entity import BrainEntity
 from .hilfen import arr, montag, plus
 
-KOPF = "###"
+KOPF = "_____"
+# Bis 1.10.0 begannen Überschriften mit ###; solche Reste sind auch keine Artikel
+KOEPFE = (KOPF, "###")
 FOLGE = "einkauf_folge"
 
 
@@ -113,7 +115,7 @@ class Einkauf(BrainEntity, TodoListEntity):
     async def async_create_todo_item(self, item: TodoItem) -> None:
         """Artikel ergänzen. Überschriften, die von drüben zurückkommen, sind keine Artikel."""
         name = (item.summary or "").strip()
-        if not name or name.startswith(KOPF):
+        if not name or name.startswith(KOEPFE):
             return
         da = {x["section"] for x in self._artikel() if not x.get("done")}
         i = eintraege.zettel(self.b.speicher, name).split("/", 1)[1]
