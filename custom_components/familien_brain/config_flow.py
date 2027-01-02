@@ -9,6 +9,8 @@ import voluptuous as vol
 
 from homeassistant.components.file_upload import process_uploaded_file
 from homeassistant.components.http.auth import async_sign_path
+from homeassistant.components.todo import TodoItemStatus
+from homeassistant.components.todo.const import DATA_COMPONENT
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er, selector as s
@@ -135,7 +137,7 @@ class Einstellungen(_KISchritte, OptionsFlow):
 
     async def async_step_init(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Übersicht."""
-        return self.async_show_menu(step_id="init", menu_options=["ki", "ha_kalender", "todo_listen", *(["kalender"] if self.config_entry.options.get("kalender") or not auswahl(self.hass, self.config_entry, "calendar") else []), "post", "bericht", "github", "zeiten", "daten"])
+        return self.async_show_menu(step_id="init", menu_options=["ki", "ha_kalender", "todo_listen", "einkauf", *(["kalender"] if self.config_entry.options.get("kalender") or not auswahl(self.hass, self.config_entry, "calendar") else []), "post", "bericht", "github", "zeiten", "daten"])
 
     async def async_step_ki(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
         """KI."""
@@ -179,6 +181,28 @@ class Einstellungen(_KISchritte, OptionsFlow):
     async def async_step_todo_listen(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
         """To-do-Listen, die Home Assistant schon kennt."""
         return await self._ha_seite("todo", x)
+
+    async def async_step_einkauf(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Liste, in die der Einkaufszettel mit Überschriften übertragen wird."""
+        r, alt, fehler = er.async_get(self.hass), (self.config_entry.options.get("einkauf") or {}).get("liste") or "", {}
+        if x is not None:
+            if not (e := x.get("liste")):
+                return self._speichern("einkauf", None)
+            k = self.hass.data.get(DATA_COMPONENT)
+            l, eintrag = k.get_entity(e) if k else None, r.async_get(e)
+            if eintrag and eintrag.id == alt:
+                return self._speichern("einkauf", {"liste": alt})
+            if l is None or eintrag is None or not l.available or l.todo_items is None:
+                fehler["liste"] = "nicht_bereit"
+            elif (l.supported_features or 0) & 7 != 7:
+                fehler["liste"] = "nur_lesbar"
+            elif any(t.status != TodoItemStatus.COMPLETED for t in l.todo_items):
+                # Alles darin käme sonst auf den Einkaufszettel
+                fehler["liste"] = "nicht_leer"
+            else:
+                return self._speichern("einkauf", {"liste": eintrag.id})
+        v = (x or {}).get("liste") or er.async_resolve_entity_id(r, alt)
+        return self.async_show_form(step_id="einkauf", errors=fehler, data_schema=vol.Schema({vol.Optional("liste", description={"suggested_value": v or None}): self._aus_ha("todo", nur_neu=True)}))
 
     # Kalender direkt bei Apple
     async def async_step_kalender(self, x: dict[str, Any] | None = None) -> ConfigFlowResult:

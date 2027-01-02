@@ -44,6 +44,7 @@
           "ki": "AI access (ChatGPT or Claude)",
           "ha_kalender": "Calendars from Home Assistant",
           "todo_listen": "To-do lists from Home Assistant",
+          "einkauf": "Transfer shopping list",
           "kalender": "Connect Apple calendars directly",
           "post": "Mailbox",
           "bericht": "Morning report and weather",
@@ -196,6 +197,16 @@
           "listen": "Removing a list only removes it from Familien Brain.",
           "neu": "To-dos from Karl and from mail go there too."
         }
+      },
+      "einkauf": {
+        "title": "Transfer shopping list",
+        "description": "Transfers manually added items with headings such as “### Obst & Gemüse” to another to-do list, for example a Reminders list of the iCloud integration. Ticks and new items come back. Create a separate, empty list of type Standard in Apple Reminders; it shows up here after about five minutes.",
+        "data": {
+          "liste": "Target list"
+        },
+        "data_description": {
+          "liste": "Empty means no transfer. Items already in the target list stay there."
+        }
       }
     },
     "error": {
@@ -214,7 +225,9 @@
       "ziel_fehlt": "Choose where new entries go.",
       "repo": "Write the repository like name/repository.",
       "repo_fehlt": "This repository does not exist, or the access token does not cover it.",
-      "rechte": "The access token may not read files. It needs \"Contents: Read-only\"."
+      "rechte": "The access token may not read files. It needs \"Contents: Read-only\".",
+      "nicht_leer": "This list already has open items. Use an empty list.",
+      "nicht_bereit": "This list is not available right now. Try again in a few minutes."
     },
     "abort": {
       "nicht_bereit": "Familien Brain is not running."

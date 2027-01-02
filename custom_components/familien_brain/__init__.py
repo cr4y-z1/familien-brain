@@ -28,6 +28,7 @@ from .aufgaben import Aufgaben
 from .const import DOMAIN, KETTEN, LAEDEN, LOGGER, PANEL, TITEL
 from .ha_listen import Listen
 from .ha_wahl import auswahl, beschreibe, ziel
+from .ha_zettel import Uebertrag
 from .hilfen import AufgabeFehler
 from .ki import KIFehler, ki_fuer
 from .store import Speicher, neue_id
@@ -60,6 +61,7 @@ class Brain:
         self.kalender = auswahl(hass, entry, "calendar")
         self.kalender_schloss = asyncio.Lock()
         self.listen = Listen(self)
+        self.zettel = Uebertrag(self)
         self.diktat = None
 
     def laeden(self) -> list[dict[str, Any]]:
@@ -193,6 +195,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(b.aufgaben.halt)
     b.listen.starte()
     entry.async_on_unload(b.listen.halt)
+    b.zettel.starte()
+    entry.async_on_unload(b.zettel.halt)
 
     @callback
     def neu_waehlen(*_: Any) -> None:

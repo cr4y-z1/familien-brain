@@ -28,7 +28,7 @@ KOPF = "###"
 FOLGE = "einkauf_folge"
 
 
-def _kern(uid: str | None) -> str:
+def kern(uid: str | None) -> str:
     """uid ohne laufende Nummer: die Kennung des Artikels oder #n für eine Abteilung. Auch überholte Nummern gelten weiter."""
     return re.sub(r"^\d{8}-", "", uid or "")
 
@@ -131,7 +131,7 @@ class Einkauf(BrainEntity, TodoListEntity):
 
     async def async_update_todo_item(self, item: TodoItem) -> None:
         """Abhaken oder umbenennen."""
-        s, k = self.b.speicher, _kern(item.uid)
+        s, k = self.b.speicher, kern(item.uid)
         if k.startswith("#"):
             self._kopf(k, "fertig" if item.status == TodoItemStatus.COMPLETED else "")
             return
@@ -145,7 +145,7 @@ class Einkauf(BrainEntity, TodoListEntity):
 
     async def async_delete_todo_items(self, uids: list[str]) -> None:
         """Einträge löschen."""
-        for k in map(_kern, uids):
+        for k in map(kern, uids):
             if k.startswith("#"):
                 self._kopf(k, "weg")
             else:

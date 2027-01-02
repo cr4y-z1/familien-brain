@@ -44,6 +44,7 @@
           "ki": "KI-Zugang (ChatGPT oder Claude)",
           "ha_kalender": "Kalender aus Home Assistant",
           "todo_listen": "To-do-Listen aus Home Assistant",
+          "einkauf": "Einkaufszettel übertragen",
           "kalender": "Apple-Kalender direkt verbinden",
           "post": "Postfach",
           "bericht": "Morgenbericht und Wetter",
@@ -196,6 +197,16 @@
           "listen": "Nimmst du eine Liste heraus, verschwindet sie nur aus dem Familien Brain.",
           "neu": "Auch To-dos von Karl und aus der Post landen dort."
         }
+      },
+      "einkauf": {
+        "title": "Einkaufszettel übertragen",
+        "description": "Überträgt von Hand ergänzte Artikel mit Überschriften wie „### Obst & Gemüse“ in eine andere To-do-Liste, zum Beispiel in eine Erinnerungsliste der iCloud-Integration. Haken und neue Artikel kommen von dort zurück. Lege dafür in Apple Erinnerungen eine eigene, leere Liste vom Typ Standard an; sie erscheint hier nach etwa fünf Minuten.",
+        "data": {
+          "liste": "Zielliste"
+        },
+        "data_description": {
+          "liste": "Leer heißt: nicht übertragen. Was schon in der Zielliste steht, bleibt dann dort."
+        }
       }
     },
     "error": {
@@ -214,7 +225,9 @@
       "ziel_fehlt": "Wähle, wohin Neues kommen soll.",
       "repo": "Schreib das Repository wie name/repository.",
       "repo_fehlt": "Dieses Repository gibt es nicht, oder der Zugangsschlüssel gilt nicht dafür.",
-      "rechte": "Der Zugangsschlüssel darf keine Dateien lesen. Er braucht „Contents: Read-only“."
+      "rechte": "Der Zugangsschlüssel darf keine Dateien lesen. Er braucht „Contents: Read-only“.",
+      "nicht_leer": "In dieser Liste stehen schon offene Einträge. Nimm eine leere Liste.",
+      "nicht_bereit": "Diese Liste ist gerade nicht erreichbar. Versuch es in ein paar Minuten noch einmal."
     },
     "abort": {
       "nicht_bereit": "Das Familien Brain läuft gerade nicht."

@@ -22,13 +22,19 @@ def _option(entry: ConfigEntry, art: str) -> dict[str, Any] | None:
 
 @callback
 def auswahl(hass: HomeAssistant, entry: ConfigEntry, art: str) -> list[str]:
-    """Die gewählten Entitäten, ohne Auswahl alle Kalender und alle lokalen To-do-Listen."""
-    if (o := _option(entry, art)) is not None:
-        return list(o.get(SCHLUESSEL[art][1]) or [])
+    """Die gewählten Entitäten, ohne Auswahl alle Kalender und alle lokalen To-do-Listen. Die Zielliste des Einkaufszettels gehört nicht zu den To-dos.
+
+    Die iCloud-Integration bringt dieselben Kalender wie CalDAV noch einmal mit, aber nur lesbar. Neben anderen zählen sie deshalb nur, wenn jemand sie auswählt.
+    """
     r = er.async_get(hass)
-    out = [e.entity_id for e in r.entities.values() if e.domain == art and e.config_entry_id != entry.entry_id and not e.disabled_by and not e.hidden_by and (art == "calendar" or e.platform == "local_todo")]
+    zettel = er.async_resolve_entity_id(r, (entry.options.get("einkauf") or {}).get("liste") or "")
+    if (o := _option(entry, art)) is not None:
+        return [e for e in o.get(SCHLUESSEL[art][1]) or [] if e != zettel]
+    out = [e.entity_id for e in r.entities.values() if e.domain == art and e.entity_id != zettel and e.config_entry_id != entry.entry_id and not e.disabled_by and not e.hidden_by and (art == "calendar" or e.platform == "local_todo")]
     if art == "calendar":
         out += [z.entity_id for z in hass.states.async_all(art) if z.entity_id not in r.entities]
+        icloud = {e for e in out if (x := r.async_get(e)) and x.platform == "icloud"}
+        out = [e for e in out if e not in icloud] or out
     return sorted(out)
 
 
